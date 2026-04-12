@@ -1,0 +1,34 @@
+package com.spyglass.rewriter.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.spyglass.rewriter.model.ParsedPolicyMetadata;
+import com.spyglass.rewriter.persistence.PolicyEntity;
+import com.spyglass.rewriter.persistence.PolicyRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class PolicyPersistenceService {
+
+    private final PolicyRepository policyRepository;
+    private final PolicySchemaValidator policySchemaValidator;
+    private final PolicyDocumentParser policyDocumentParser;
+
+    @Transactional
+    public PolicyEntity savePolicy(String policyJson) {
+        JsonNode root = policySchemaValidator.validateAndReadTree(policyJson);
+        ParsedPolicyMetadata metadata = policyDocumentParser.parseMetadata(root);
+
+        PolicyEntity entity = policyRepository.findByPolicyId(metadata.policyId())
+                .orElseGet(PolicyEntity::new);
+
+        entity.setPolicyId(metadata.policyId());
+        entity.setProcessId(metadata.processId());
+        entity.setGatewayId(metadata.gatewayId());
+        entity.setPolicyJson(root);
+
+        return policyRepository.save(entity);
+    }
+}

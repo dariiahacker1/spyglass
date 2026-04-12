@@ -1,0 +1,122 @@
+server:
+  port: 8090
+  error:
+    include-message: always
+    include-binding-errors: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+spring:
+  application:
+    name: spyglass-rewriter
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/spyglass
+    username: spyglass
+    password: spyglass
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+    open-in-view: false
+
+  flyway:
+    enabled: true
+
+  mvc:
+    async:
+      request-timeout: 30s
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+
+logging:
+  level:
+    root: INFO
+    com.spyglass.rewriter: INFO
+    org.camunda.bpm.model.bpmn: WARN
+
+spyglass:
+  rewriter:
+    layout:
+      serviceTask:
+        width: 100
+        height: 80
+      gateway:
+        width: 50
+        height: 50
+      gapX: 40
+      dropUserTaskY: 80
+
+    naming:
+      precheckServiceBaseId: "precheck_service"
+      gwInjectedBaseId: "gw_injected"
+      gwAfterManualBaseId: "gw_after_manual"
+      flowSvcGwId: "flow_svc_gw"
+      flowPassId: "flow_pass"
+      flowFallbackId: "flow_fallback"
+      serviceTaskLabel: "Spyglass Decision"
+      gwBeforeLabel: "Auto or Manual?"
+
+    spyglassDefaults:
+      aiUrl: "http://localhost:8085"
+
+    connector:
+      type: "spyglass:ai-decision"
+      retries: "3"
+      passCondition: "=spyglass.auto = true"
+      fallbackCondition: "=not(spyglass.auto = true)"
+      useResultVariableHeader: true
+      resultVariable: "spyglass"
+
+    io:
+      addHeaders: true
+
+    template:
+      id: "spyglass-ai-decision-template"
+      version: 1
+      iconDataUri: "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAyIiBoZWlnaHQ9IjUwMSIgdmlld0JveD0iMCAwIDUwMiA1MDEiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0yNDIuNTA3IDMuNTEwNUMyNDcuMTk5IC0xLjE3MDIzIDI1NC44MDYgLTEuMTcwMTYgMjU5LjQ5NyAzLjUxMDVMNDk4LjQ4NSAyNDEuOTUzQzUwMy4xNzcgMjQ2LjYzNCA1MDMuMTc3IDI1NC4yMjMgNDk4LjQ4NSAyNTguOTA0TDI1OS40OTcgNDk3LjM0NUMyNTQuODA2IDUwMi4wMjYgMjQ3LjE5OSA1MDIuMDI2IDI0Mi41MDcgNDk3LjM0NUwzLjUxODY2IDI1OC45MDRDLTEuMTcyOTQgMjU0LjIyMyAtMS4xNzI4NCAyNDYuNjM0IDMuNTE4NjYgMjQxLjk1M0wyNDIuNTA3IDMuNTEwNVpNODAuMjAyMyAyNDkuMjIzTDI0OS43OTQgNDE4LjQyOEw0MTkuMzg3IDI0OS4yMjNMMjQ5Ljc5NCA4MC4wMTkzTDgwLjIwMjMgMjQ5LjIyM1pNMzIzLjQ4IDIxMC40NEMzNDUuMzIxIDIxMC40NCAzNjMuMDI2IDIyOC4xMDYgMzYzLjAyNiAyNDkuODk3QzM2My4wMjYgMjcxLjY4OCAzNDUuMzIxIDI4OS4zNTMgMzIzLjQ4IDI4OS4zNTNDMzA4LjIyMiAyODkuMzUzIDI5NC45ODUgMjgwLjczMiAyODguMzkgMjY4LjEwN0gyMTIuNTQ5QzIwNS45NTMgMjgwLjczMiAxOTIuNzE2IDI4OS4zNTMgMTc3LjQ1OSAyODkuMzUzQzE1NS42MTggMjg5LjM1MyAxMzcuOTEyIDI3MS42ODggMTM3LjkxMiAyNDkuODk3QzEzNy45MTIgMjI4LjEwNiAxNTUuNjE4IDIxMC40NCAxNzcuNDU5IDIxMC40NEMxOTIuNzE2IDIxMC40NCAyMDUuOTUzIDIxOS4wNjEgMjEyLjU0OSAyMzEuNjg2SDI4OC4zOUMyOTQuOTg1IDIxOS4wNjEgMzA4LjIyMyAyMTAuNDQgMzIzLjQ4IDIxMC40NFoiIGZpbGw9InVybCgjcGFpbnQwX2xpbmVhcl8zNV8yNjcpIi8+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MF9saW5lYXJfMzVfMjY3IiB4MT0iMjUxLjAwMiIgeTE9Ii0wLjAwMDI0NDE0MSIgeDI9IjI1MS4wMDIiIHkyPSI1MDAuODU2IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CjxzdG9wIHN0b3AtY29sb3I9IiM4OTQzREQiLz4KPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjQzZBM0YxIi8+CjwvbGluZWFyR3JhZGllbnQ+CjwvZGVmcz4KPC9zdmc+Cg=="
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+logging:
+  level:
+    root: INFO
+    com.spyglass.rewriter: DEBUG
+    org.camunda.bpm.model.bpmn: DEBUG
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+
+  datasource:
+    url: jdbc:postgresql://postgres:5432/spyglass
+    username: spyglass
+    password: spyglass
+
+server:
+  port: 8090
+
+spyglass:
+  rewriter:
+    spyglassDefaults:
+      aiUrl: "http://spyglass-ai:8085"

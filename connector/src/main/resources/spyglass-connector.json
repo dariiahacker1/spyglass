@@ -1,0 +1,33 @@
+{
+  "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
+  "name": "Spyglass AI Decision",
+  "id": "spyglass-ai-decision-template",
+  "version": 1,
+  "description": "Preemptive AI decision before a User Task",
+  "icon": {
+    "contents": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAyIiBoZWlnaHQ9IjUwMSIgdmlld0JveD0iMCAwIDUwMiA1MDEiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0yNDIuNTA3IDMuNTEwNUMyNDcuMTk5IC0xLjE3MDIzIDI1NC44MDYgLTEuMTcwMTYgMjU5LjQ5NyAzLjUxMDVMNDk4LjQ4NSAyNDEuOTUzQzUwMy4xNzcgMjQ2LjYzNCA1MDMuMTc3IDI1NC4yMjMgNDk4LjQ4NSAyNTguOTA0TDI1OS40OTcgNDk3LjM0NUMyNTQuODA2IDUwMi4wMjYgMjQ3LjE5OSA1MDIuMDI2IDI0Mi41MDcgNDk3LjM0NUwzLjUxODY2IDI1OC45MDRDLTEuMTcyOTQgMjU0LjIyMyAtMS4xNzI4NCAyNDYuNjM0IDMuNTE4NjYgMjQxLjk1M0wyNDIuNTA3IDMuNTEwNVpNODAuMjAyMyAyNDkuMjIzTDI0OS43OTQgNDE4LjQyOEw0MTkuMzg3IDI0OS4yMjNMMjQ5Ljc5NCA4MC4wMTkzTDgwLjIwMjMgMjQ5LjIyM1pNMzIzLjQ4IDIxMC40NEMzNDUuMzIxIDIxMC40NCAzNjMuMDI2IDIyOC4xMDYgMzYzLjAyNiAyNDkuODk3QzM2My4wMjYgMjcxLjY4OCAzNDUuMzIxIDI4OS4zNTMgMzIzLjQ4IDI4OS4zNTNDMzA4LjIyMiAyODkuMzUzIDI5NC45ODUgMjgwLjczMiAyODguMzkgMjY4LjEwN0gyMTIuNTQ5QzIwNS45NTMgMjgwLjczMiAxOTIuNzE2IDI4OS4zNTMgMTc3LjQ1OSAyODkuMzUzQzE1NS42MTggMjg5LjM1MyAxMzcuOTEyIDI3MS42ODggMTM3LjkxMiAyNDkuODk3QzEzNy45MTIgMjI4LjEwNiAxNTUuNjE4IDIxMC40NCAxNzcuNDU5IDIxMC40NEMxOTIuNzE2IDIxMC40NCAyMDUuOTUzIDIxOS4wNjEgMjEyLjU0OSAyMzEuNjg2SDI4OC4zOUMyOTQuOTg1IDIxOS4wNjEgMzA4LjIyMyAyMTAuNDQgMzIzLjQ4IDIxMC40NFoiIGZpbGw9InVybCgjcGFpbnQwX2xpbmVhcl8zNV8yNjcpIi8+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MF9saW5lYXJfMzVfMjY3IiB4MT0iMjUxLjAwMiIgeTE9Ii0wLjAwMDI0NDE0MSIgeDI9IjI1MS4wMDIiIHkyPSI1MDAuODU2IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CjxzdG9wIHN0b3AtY29sb3I9IiM4OTQzREQiLz4KPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjQzZBM0YxIi8+CjwvbGluZWFyR3JhZGllbnQ+CjwvZGVmcz4KPC9zdmc+Cg=="
+  },
+  "appliesTo": ["bpmn:ServiceTask"],
+  "properties": [
+    { "type": "Hidden", "binding": { "type": "zeebe:taskDefinition:type" }, "value": "spyglass:ai-decision" },
+
+    { "label": "RAG URL", "type": "String",
+      "binding": { "type": "zeebe:input", "name": "aiUrl" }, "value": "http://rag:8085",
+      "constraints": { "notEmpty": true } },
+
+    {
+      "label": "Threshold (0..1)",
+      "type": "Number",
+      "binding": { "type": "zeebe:input", "name": "threshold" },
+      "value": 0.8,
+      "constraints": { "min": 0, "max": 1 }
+    },
+
+    {
+      "label": "Allowed Outcomes (override, comma-separated)",
+      "type": "String",
+      "binding": { "type": "zeebe:input", "name": "allowedOutcomesCsv" },
+      "value": ""
+    }
+  ]
+}

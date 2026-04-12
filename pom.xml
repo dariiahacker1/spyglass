@@ -11,28 +11,57 @@
     <name>Spyglass AI</name>
 
     <modules>
-        <module>rewriter-cli</module>
         <module>connector</module>
-        <module>connector</module>
-        <module>rewriter-cli</module>
-        <!--        <module>elasticsearch-etl</module>-->
+        <module>rewriter</module>
     </modules>
 
     <properties>
         <maven.compiler.source>23</maven.compiler.source>
         <maven.compiler.target>23</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <camunda.version>8.8.0</camunda.version>
+        <camunda.version>8.8.9</camunda.version>
+        <camunda.connectors.version>8.8.1</camunda.connectors.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
             <dependency>
                 <groupId>io.camunda</groupId>
-                <artifactId>camunda-client-java</artifactId>
+                <artifactId>zeebe-bom</artifactId>
                 <version>${camunda.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <dependency>
+                <groupId>io.camunda.connector</groupId>
+                <artifactId>connector-parent</artifactId>
+                <version>${camunda.connectors.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>3.5.7</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!-- Spring Boot Maven Plugin version synced with Boot BOM -->
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>3.5.7</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
 
 </project>
