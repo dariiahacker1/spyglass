@@ -35,3 +35,7 @@ camunda:
     mode: self-managed
     grpc-address: http://host.docker.internal:26500
     rest-address: http://host.docker.internal:8088
+    auth:
+      method: basic
+      username: demo
+      password: demo

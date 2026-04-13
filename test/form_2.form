@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 16,
+  "type": "default",
+  "id": "review-loan-application-form",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.8.0",
+  "components": [
+    {
+      "label": "Decision",
+      "type": "select",
+      "key": "decision",
+      "validate": {
+        "required": true
+      },
+      "values": [
+        {
+          "label": "Approve",
+          "value": "Approve"
+        },
+        {
+          "label": "Decline",
+          "value": "Decline"
+        }
+      ]
+    },
+    {
+      "label": "Review Comment",
+      "type": "textarea",
+      "key": "reviewComment",
+      "validate": {
+        "required": false,
+        "maxLength": 500
+      }
+    }
+  ]
+}

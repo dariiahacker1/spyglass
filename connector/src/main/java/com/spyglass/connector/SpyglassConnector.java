@@ -55,7 +55,11 @@ public class SpyglassConnector implements OutboundConnectorFunction {
     public Object execute(OutboundConnectorContext ctx) throws Exception {
         final DecisionInput in = ctx.bindVariables(DecisionInput.class);
         final JobContext job = ctx.getJobContext();
-        final WebClient http = webClientBuilder.build();
+//        final WebClient http = webClientBuilder.build();
+        final WebClient http = webClientBuilder
+                .defaultHeaders(headers ->
+                        headers.setBasicAuth("demo", "demo"))
+                .build();
 
         validateInput(in);
 

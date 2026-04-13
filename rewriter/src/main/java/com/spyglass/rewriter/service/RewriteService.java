@@ -1,21 +1,34 @@
 package com.spyglass.rewriter.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.spyglass.rewriter.config.RewriterProps;
 import com.spyglass.rewriter.model.RewritePolicySpec;
 import com.spyglass.rewriter.model.RewriteProcessResponse;
 import com.spyglass.rewriter.persistence.ProcessEntity;
 import io.camunda.zeebe.model.bpmn.Bpmn;
 import io.camunda.zeebe.model.bpmn.BpmnModelInstance;
-import io.camunda.zeebe.model.bpmn.instance.*;
+import io.camunda.zeebe.model.bpmn.instance.BaseElement;
+import io.camunda.zeebe.model.bpmn.instance.ConditionExpression;
+import io.camunda.zeebe.model.bpmn.instance.ExclusiveGateway;
+import io.camunda.zeebe.model.bpmn.instance.ExtensionElements;
+import io.camunda.zeebe.model.bpmn.instance.FlowNode;
 import io.camunda.zeebe.model.bpmn.instance.Process;
+import io.camunda.zeebe.model.bpmn.instance.SequenceFlow;
+import io.camunda.zeebe.model.bpmn.instance.ServiceTask;
+import io.camunda.zeebe.model.bpmn.instance.UserTask;
 import io.camunda.zeebe.model.bpmn.instance.bpmndi.BpmnDiagram;
 import io.camunda.zeebe.model.bpmn.instance.bpmndi.BpmnEdge;
 import io.camunda.zeebe.model.bpmn.instance.bpmndi.BpmnPlane;
 import io.camunda.zeebe.model.bpmn.instance.bpmndi.BpmnShape;
 import io.camunda.zeebe.model.bpmn.instance.dc.Bounds;
 import io.camunda.zeebe.model.bpmn.instance.di.Waypoint;
-import io.camunda.zeebe.model.bpmn.instance.zeebe.*;
+import io.camunda.zeebe.model.bpmn.instance.zeebe.ZeebeHeader;
+import io.camunda.zeebe.model.bpmn.instance.zeebe.ZeebeInput;
+import io.camunda.zeebe.model.bpmn.instance.zeebe.ZeebeIoMapping;
+import io.camunda.zeebe.model.bpmn.instance.zeebe.ZeebeOutput;
+import io.camunda.zeebe.model.bpmn.instance.zeebe.ZeebeProperties;
+import io.camunda.zeebe.model.bpmn.instance.zeebe.ZeebeProperty;
+import io.camunda.zeebe.model.bpmn.instance.zeebe.ZeebeTaskDefinition;
+import io.camunda.zeebe.model.bpmn.instance.zeebe.ZeebeTaskHeaders;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -64,55 +77,70 @@ public class RewriteService {
         );
     }
 
-    private void applyTemplateMarker(ServiceTask svc) {
-        var el = svc.getDomElement();
-        var doc = el.getDocument();
+    /**
+     * Adds Camunda Modeler template metadata to the injected service task.
+     */
+    private void applyTemplateMarker(ServiceTask serviceTask) {
+        var element = serviceTask.getDomElement();
+        var document = element.getDocument();
 
-        // гарантируем оба namespace'а
-        doc.registerNamespace("zeebe", ZEEBE_NS);
-//    doc.registerNamespace("modeler", MODELER_NS);
+        document.registerNamespace("zeebe", ZEEBE_NS);
+//      document.registerNamespace("modeler", MODELER_NS);
 
-        // ВАЖНО: указываем ЛОКАЛЬНЫЕ имена атрибутов,
-        // а namespace — MODELER_NS
-        el.setAttribute(ZEEBE_NS, "modelerTemplate", props.getTemplate().getId());
-        el.setAttribute(ZEEBE_NS, "modelerTemplateVersion", String.valueOf(props.getTemplate().getVersion()));
+        element.setAttribute(ZEEBE_NS, "modelerTemplate", props.getTemplate().getId());
+        element.setAttribute(
+                ZEEBE_NS,
+                "modelerTemplateVersion",
+                String.valueOf(props.getTemplate().getVersion())
+        );
 
-        // ВАЖНО: чтобы иконка появилась на диаграмме без ручного Apply:
-        if (props.getTemplate().getIconDataUri() != null && !props.getTemplate().getIconDataUri().isBlank()) {
-            el.setAttribute("http://camunda.org/schema/zeebe/1.0", "modelerTemplateIcon", props.getTemplate().getIconDataUri());
+        if (props.getTemplate().getIconDataUri() != null
+                && !props.getTemplate().getIconDataUri().isBlank()) {
+            element.setAttribute(
+                    ZEEBE_NS,
+                    "modelerTemplateIcon",
+                    props.getTemplate().getIconDataUri()
+            );
         }
     }
 
     /**
-     * Главный метод: вставляет Spyglass-коннектор перед UserTask и настраивает роутинг.
+     * Inserts the Spyglass connector before the target user task and adjusts routing.
      */
     private String rewrite(String bpmnXml, String userTaskId, String policyId) {
         try {
             BpmnModelInstance model = Bpmn.readModelFromStream(
-                    new ByteArrayInputStream(bpmnXml.getBytes(StandardCharsets.UTF_8)));
+                    new ByteArrayInputStream(bpmnXml.getBytes(StandardCharsets.UTF_8))
+            );
 
-            ensureZeebeNamespace(model); // важно: чтобы zeebe:* распознавались
+            ensureZeebeNamespace(model);
 
             Process process = model.getDefinitions().getRootElements().stream()
-                    .filter(Process.class::isInstance).map(Process.class::cast)
-                    .findFirst().orElseThrow(() -> new IllegalStateException("No <process> found"));
+                    .filter(Process.class::isInstance)
+                    .map(Process.class::cast)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("No <process> found"));
 
-            UserTask manual = model.getModelElementById(userTaskId);
-            if (manual == null) throw new IllegalArgumentException("UserTask id '" + userTaskId + "' not found");
+            UserTask manualTask = model.getModelElementById(userTaskId);
+            if (manualTask == null) {
+                throw new IllegalArgumentException("UserTask id '" + userTaskId + "' not found");
+            }
 
-            // Идемпотентность: если уже помечено, выходим как есть
-            if (alreadyInjected(manual)) {
+            // Idempotency: if the task is already marked as injected, return as-is.
+            if (alreadyInjected(manualTask)) {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 Bpmn.writeModelToStream(out, model);
                 return out.toString(StandardCharsets.UTF_8);
             }
 
-            SequenceFlow inToManual = manual.getIncoming().stream().findFirst()
+            SequenceFlow incomingToManual = manualTask.getIncoming().stream()
+                    .findFirst()
                     .orElseThrow(() -> new IllegalStateException("UserTask has no incoming flow"));
-            FlowNode prev = inToManual.getSource();
 
-            // 1) Гейт сразу ПОСЛЕ manual
-            var gwAfter = ensureGatewayRightAfterManual(model, process, manual);
+            FlowNode previousNode = incomingToManual.getSource();
+
+            // Ensure there is a gateway immediately after the manual task.
+            ExclusiveGateway gatewayAfterManual = ensureGatewayRightAfterManual(model, process, manualTask);
 
             RewritePolicySpec contextSpec = policyQueryService.getRewritePolicySpec(policyId);
 
@@ -123,50 +151,89 @@ public class RewriteService {
                 );
             }
 
-            if (!gwAfter.getId().equals(contextSpec.gatewayId())) {
+            if (!gatewayAfterManual.getId().equals(contextSpec.gatewayId())) {
                 throw new IllegalArgumentException(
-                        "Policy gatewayId mismatch: rewritten gatewayId=" + gwAfter.getId()
+                        "Policy gatewayId mismatch: rewritten gatewayId=" + gatewayAfterManual.getId()
                                 + ", policy gatewayId=" + contextSpec.gatewayId()
                 );
             }
 
-            // 2) Вставка ПЕРЕД manual: ServiceTask (как коннектор) + gateway
-            ServiceTask svc = model.newInstance(ServiceTask.class);
-            svc.setId(uniqueId(model, props.getNaming().getPrecheckServiceBaseId()));
-            svc.setName(props.getNaming().getServiceTaskLabel());
+            // Insert ServiceTask + gateway before the manual task.
+            ServiceTask serviceTask = model.newInstance(ServiceTask.class);
+            serviceTask.setId(uniqueId(model, props.getNaming().getPrecheckServiceBaseId()));
+            serviceTask.setName(props.getNaming().getServiceTaskLabel());
 
-            var gwBefore = model.newInstance(io.camunda.zeebe.model.bpmn.instance.ExclusiveGateway.class);
-            gwBefore.setId(uniqueId(model, props.getNaming().getGwInjectedBaseId()));
-            gwBefore.setName(props.getNaming().getGwBeforeLabel());
+            ExclusiveGateway gatewayBeforeManual = model.newInstance(ExclusiveGateway.class);
+            gatewayBeforeManual.setId(uniqueId(model, props.getNaming().getGwInjectedBaseId()));
+            gatewayBeforeManual.setName(props.getNaming().getGwBeforeLabel());
 
-            process.getFlowElements().add(svc);
-            process.getFlowElements().add(gwBefore);
+            process.getFlowElements().add(serviceTask);
+            process.getFlowElements().add(gatewayBeforeManual);
 
-            // retarget prev->manual на prev->svc
-            inToManual.setTarget(svc);
-            manual.getIncoming().remove(inToManual);
-            if (!svc.getIncoming().contains(inToManual)) svc.getIncoming().add(inToManual);
+            // Retarget prev -> manual into prev -> serviceTask.
+            incomingToManual.setTarget(serviceTask);
+            manualTask.getIncoming().remove(incomingToManual);
+            if (!serviceTask.getIncoming().contains(incomingToManual)) {
+                serviceTask.getIncoming().add(incomingToManual);
+            }
 
-            // новые флоу
-            SequenceFlow svcToGw = connect(model, process, svc, gwBefore, props.getNaming().getFlowSvcGwId());
-            SequenceFlow pass = connect(model, process, gwBefore, gwAfter, props.getNaming().getFlowPassId());
-            SequenceFlow fallback = connect(model, process, gwBefore, manual, props.getNaming().getFlowFallbackId());
-            gwBefore.setDefault(fallback);
+            SequenceFlow serviceToGateway = connect(
+                    model,
+                    process,
+                    serviceTask,
+                    gatewayBeforeManual,
+                    props.getNaming().getFlowSvcGwId()
+            );
 
-            // 2a) превратить сервис-таск в коннектор (type/io/headers/result)
-            makeSpyglassConnector(model, process, svc, gwAfter, policyId, contextSpec);
+            SequenceFlow passFlow = connect(
+                    model,
+                    process,
+                    gatewayBeforeManual,
+                    gatewayAfterManual,
+                    props.getNaming().getFlowPassId()
+            );
 
-//            setPassCondition(model, pass, props.connector.passCondition);
-//            setPassCondition(model, fallback, props.connector.fallbackCondition);
-            setPassCondition(model, pass, "=spyglassAuto = true");
-            gwBefore.setDefault(fallback);      // default без condition
+            SequenceFlow fallbackFlow = connect(
+                    model,
+                    process,
+                    gatewayBeforeManual,
+                    manualTask,
+                    props.getNaming().getFlowFallbackId()
+            );
 
-            // 3) DI + layout
-            updateDi(model, prev, svc, gwBefore, manual, gwAfter,
-                    inToManual.getId(), svcToGw.getId(), pass.getId(), fallback.getId());
+            gatewayBeforeManual.setDefault(fallbackFlow);
 
-            // Маркер идемпотентности
-            markInjected(model, svc, gwBefore, manual);
+            // Convert the service task into the Spyglass connector.
+            makeSpyglassConnector(
+                    model,
+                    process,
+                    serviceTask,
+                    gatewayAfterManual,
+                    policyId,
+                    contextSpec
+            );
+
+//          setPassCondition(model, passFlow, props.connector.passCondition);
+//          setPassCondition(model, fallbackFlow, props.connector.fallbackCondition);
+            setPassCondition(model, passFlow, "=spyglassAuto = true");
+            gatewayBeforeManual.setDefault(fallbackFlow);
+
+            // Update diagram layout and edges.
+            updateDi(
+                    model,
+                    previousNode,
+                    serviceTask,
+                    gatewayBeforeManual,
+                    manualTask,
+                    gatewayAfterManual,
+                    incomingToManual.getId(),
+                    serviceToGateway.getId(),
+                    passFlow.getId(),
+                    fallbackFlow.getId()
+            );
+
+            // Mark injected elements for idempotency.
+            markInjected(model, serviceTask, gatewayBeforeManual, manualTask);
 
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             Bpmn.writeModelToStream(out, model);
@@ -176,197 +243,202 @@ public class RewriteService {
         }
     }
 
-    private boolean alreadyInjected(UserTask manual) {
-        ExtensionElements ext = manual.getExtensionElements();
-        if (ext == null) return false;
+    private boolean alreadyInjected(UserTask manualTask) {
+        ExtensionElements extensionElements = manualTask.getExtensionElements();
+        if (extensionElements == null) {
+            return false;
+        }
 
-        ZeebeProperties zp = ext.getChildElementsByType(ZeebeProperties.class)
-                .stream().findFirst().orElse(null);
-        if (zp == null) return false;
+        ZeebeProperties zeebeProperties = extensionElements.getChildElementsByType(ZeebeProperties.class)
+                .stream()
+                .findFirst()
+                .orElse(null);
 
-        for (ZeebeProperty p : zp.getProperties()) {
-            if ("spyglass".equals(p.getName()) && "true".equalsIgnoreCase(p.getValue())) {
+        if (zeebeProperties == null) {
+            return false;
+        }
+
+        for (ZeebeProperty property : zeebeProperties.getProperties()) {
+            if ("spyglass".equals(property.getName())
+                    && "true".equalsIgnoreCase(property.getValue())) {
                 return true;
             }
         }
+
         return false;
     }
 
     private ZeebeProperties ensureZeebeProperties(BpmnModelInstance model, BaseElement element) {
-        ExtensionElements ext = element.getExtensionElements();
-        if (ext == null) {
-            ext = model.newInstance(ExtensionElements.class);
-            element.setExtensionElements(ext);
+        ExtensionElements extensionElements = element.getExtensionElements();
+        if (extensionElements == null) {
+            extensionElements = model.newInstance(ExtensionElements.class);
+            element.setExtensionElements(extensionElements);
         }
-        ZeebeProperties props = ext.getChildElementsByType(ZeebeProperties.class)
-                .stream().findFirst().orElse(null);
-        if (props == null) {
-            props = model.newInstance(ZeebeProperties.class);
-            ext.addChildElement(props);
+
+        ZeebeProperties zeebeProperties = extensionElements.getChildElementsByType(ZeebeProperties.class)
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        if (zeebeProperties == null) {
+            zeebeProperties = model.newInstance(ZeebeProperties.class);
+            extensionElements.addChildElement(zeebeProperties);
         }
-        return props;
+
+        return zeebeProperties;
     }
 
     private void addZeebeProperty(BpmnModelInstance model, BaseElement element, String name, String value) {
-        ZeebeProperties props = ensureZeebeProperties(model, element);
-        ZeebeProperty prop = model.newInstance(ZeebeProperty.class);
-        prop.setName(name);
-        prop.setValue(value);
-        props.addChildElement(prop);
+        ZeebeProperties zeebeProperties = ensureZeebeProperties(model, element);
+
+        ZeebeProperty property = model.newInstance(ZeebeProperty.class);
+        property.setName(name);
+        property.setValue(value);
+
+        zeebeProperties.addChildElement(property);
     }
 
     private void ensureZeebeNamespace(BpmnModelInstance model) {
-        var dom = model.getDefinitions().getDomElement();
-        dom.registerNamespace("zeebe", ZEEBE_NS);
+        model.getDefinitions().getDomElement().registerNamespace("zeebe", ZEEBE_NS);
     }
 
     /**
-     * Вставить gateway сразу после manual, если его нет.
+     * Ensures that a gateway exists immediately after the manual task.
+     * If one already exists, it is reused.
      */
     private ExclusiveGateway ensureGatewayRightAfterManual(
             BpmnModelInstance model,
             Process process,
-            UserTask manual
+            UserTask manualTask
     ) {
-
-        // Если gateway уже есть сразу после manual — просто возвращаем его
-        Optional<ExclusiveGateway> existing = manual.getOutgoing().stream()
+        Optional<ExclusiveGateway> existingGateway = manualTask.getOutgoing().stream()
                 .map(SequenceFlow::getTarget)
                 .filter(ExclusiveGateway.class::isInstance)
                 .map(ExclusiveGateway.class::cast)
                 .findFirst();
 
-        if (existing.isPresent()) {
-            return existing.get();
+        if (existingGateway.isPresent()) {
+            return existingGateway.get();
         }
 
-        // 1. Создаём gateway
-        ExclusiveGateway gw = model.newInstance(ExclusiveGateway.class);
-        gw.setId(uniqueId(model, props.getNaming().getGwAfterManualBaseId()));
-        process.getFlowElements().add(gw);
+        ExclusiveGateway gateway = model.newInstance(ExclusiveGateway.class);
+        gateway.setId(uniqueId(model, props.getNaming().getGwAfterManualBaseId()));
+        process.getFlowElements().add(gateway);
 
-        // 2. Сохраняем ВСЕ исходящие флоуы manual
-        var oldOutgoing = new ArrayList<>(manual.getOutgoing());
+        List<SequenceFlow> oldOutgoingFlows = new ArrayList<>(manualTask.getOutgoing());
 
-        // 3. manual -> gw
-        SequenceFlow m2gw = connect(
+        SequenceFlow manualToGateway = connect(
                 model,
                 process,
-                manual,
-                gw,
+                manualTask,
+                gateway,
                 uniqueId(model, "flow_manual_gwAfter")
         );
 
-        // 4. Каждый старый flow переподключаем от gw,
-        //    СОХРАНЯЯ conditionExpression и default
-        for (SequenceFlow oldFlow : oldOutgoing) {
+        for (SequenceFlow oldFlow : oldOutgoingFlows) {
             reconnectPreservingCondition(
                     model,
                     process,
-                    gw,
+                    gateway,
                     oldFlow,
                     oldFlow.getTarget()
             );
         }
 
-        // 5. DI (отрисовка)
         BpmnPlane plane = model.getModelElementsByType(BpmnDiagram.class).stream()
                 .findFirst()
                 .map(BpmnDiagram::getBpmnPlane)
                 .orElse(null);
 
         if (plane != null) {
-            BpmnShape manualSh = findShape(plane, manual.getId()).orElse(null);
+            BpmnShape manualShape = findShape(plane, manualTask.getId()).orElse(null);
 
             double gap = props.getLayout().getGapX();
-            double gwW = props.getLayout().getGateway().getWidth();
-            double gwH = props.getLayout().getGateway().getHeight();
+            double gatewayWidth = props.getLayout().getGateway().getWidth();
+            double gatewayHeight = props.getLayout().getGateway().getHeight();
 
-            double x = manualSh != null
-                    ? manualSh.getBounds().getX() + manualSh.getBounds().getWidth() + gap
+            double x = manualShape != null
+                    ? manualShape.getBounds().getX() + manualShape.getBounds().getWidth() + gap
                     : 420;
-            double y = manualSh != null
-                    ? manualSh.getBounds().getY() + 15
+
+            double y = manualShape != null
+                    ? manualShape.getBounds().getY() + 15
                     : 120;
 
-            BpmnShape gwSh = ensureShape(model, plane, gw, x, y, gwW, gwH);
+            BpmnShape gatewayShape = ensureShape(model, plane, gateway, x, y, gatewayWidth, gatewayHeight);
 
-            // manual -> gw
-            if (manualSh != null) {
-                BpmnEdge edge = ensureEdge(model, plane, m2gw.getId());
+            if (manualShape != null) {
+                BpmnEdge edge = ensureEdge(model, plane, manualToGateway.getId());
                 setStraightEdge(
                         model,
                         edge,
-                        centerRight(manualSh.getBounds()),
-                        centerLeft(gwSh.getBounds())
+                        centerRight(manualShape.getBounds()),
+                        centerLeft(gatewayShape.getBounds())
                 );
                 relayoutEdgeLabel(model, edge);
             }
 
-            // gw -> все targets
-            for (SequenceFlow f : gw.getOutgoing()) {
-                FlowNode target = f.getTarget();
-                BpmnShape targetSh = findShape(plane, target.getId()).orElse(null);
-                if (targetSh != null) {
-                    BpmnEdge edge = ensureEdge(model, plane, f.getId());
+            for (SequenceFlow outgoingFlow : gateway.getOutgoing()) {
+                FlowNode target = outgoingFlow.getTarget();
+                BpmnShape targetShape = findShape(plane, target.getId()).orElse(null);
+                if (targetShape != null) {
+                    BpmnEdge edge = ensureEdge(model, plane, outgoingFlow.getId());
                     setStraightEdge(
                             model,
                             edge,
-                            centerRight(gwSh.getBounds()),
-                            centerLeft(targetSh.getBounds())
+                            centerRight(gatewayShape.getBounds()),
+                            centerLeft(targetShape.getBounds())
                     );
                     relayoutEdgeLabel(model, edge);
                 }
             }
         }
 
-        return gw;
+        return gateway;
     }
 
     /**
-     * Настроить ServiceTask как Spyglass connector (type/io/headers/result)
+     * Configures the service task as the Spyglass connector.
      */
     private void makeSpyglassConnector(
             BpmnModelInstance model,
             Process process,
-            ServiceTask svc,
-            io.camunda.zeebe.model.bpmn.instance.ExclusiveGateway gwAfter,
+            ServiceTask serviceTask,
+            ExclusiveGateway gatewayAfterManual,
             String policyId,
             RewritePolicySpec contextSpec
     ) {
-
-        ExtensionElements ext = Optional.ofNullable(svc.getExtensionElements())
+        ExtensionElements extensionElements = Optional.ofNullable(serviceTask.getExtensionElements())
                 .orElseGet(() -> {
-                    ExtensionElements e = model.newInstance(ExtensionElements.class);
-                    svc.setExtensionElements(e);
-                    return e;
+                    ExtensionElements newExtensionElements = model.newInstance(ExtensionElements.class);
+                    serviceTask.setExtensionElements(newExtensionElements);
+                    return newExtensionElements;
                 });
 
-        ZeebeTaskDefinition taskDef = model.newInstance(ZeebeTaskDefinition.class);
-        taskDef.setType(props.getConnector().getType());
-        taskDef.setRetries(props.getConnector().getRetries());
+        ZeebeTaskDefinition taskDefinition = model.newInstance(ZeebeTaskDefinition.class);
+        taskDefinition.setType(props.getConnector().getType());
+        taskDefinition.setRetries(props.getConnector().getRetries());
 
-        ZeebeIoMapping io = model.newInstance(ZeebeIoMapping.class);
+        ZeebeIoMapping ioMapping = model.newInstance(ZeebeIoMapping.class);
 
-        // inputs
-        io.addChildElement(zeebeInput(model, "aiUrl", props.getSpyglassDefaults().getAiUrl()));
-        io.addChildElement(zeebeInput(model, "policyId", policyId));
+        ioMapping.addChildElement(zeebeInput(model, "aiUrl", props.getSpyglassDefaults().getAiUrl()));
+        ioMapping.addChildElement(zeebeInput(model, "policyId", policyId));
 
         if (contextSpec.threshold() != null) {
-            io.addChildElement(
+            ioMapping.addChildElement(
                     zeebeInput(model, "threshold", String.valueOf(contextSpec.threshold()))
             );
         }
 
         if (contextSpec.allowedOutcomes() != null && !contextSpec.allowedOutcomes().isEmpty()) {
             String csv = String.join(",", contextSpec.allowedOutcomes());
-            io.addChildElement(zeebeInput(model, "allowedOutcomesCsv", csv));
+            ioMapping.addChildElement(zeebeInput(model, "allowedOutcomesCsv", csv));
         }
 
-        io.addChildElement(zeebeInput(model, "processId", process.getId()));
-        io.addChildElement(zeebeInput(model, "gatewayId", gwAfter.getId()));
+        ioMapping.addChildElement(zeebeInput(model, "processId", process.getId()));
+        ioMapping.addChildElement(zeebeInput(model, "gatewayId", gatewayAfterManual.getId()));
 
-        // SAFE MODE: apply patch to root variables ONLY when auto=true
+        // Safe mode: apply the patch to root variables only when auto=true.
         if (contextSpec.patchKeys() != null) {
             for (String key : contextSpec.patchKeys()) {
                 if (key == null || key.isBlank()) {
@@ -377,153 +449,229 @@ public class RewriteService {
                         "=if spyglass.auto = true " +
                                 "then spyglass.patch." + key +
                                 " else " + key;
-                io.addChildElement(zeebeOutput(model, feel, key));
+
+                ioMapping.addChildElement(zeebeOutput(model, feel, key));
             }
         }
 
-        ZeebeTaskHeaders headers = null;
+        ZeebeTaskHeaders taskHeaders = null;
         if (props.getIo().isAddHeaders() || props.getConnector().isUseResultVariableHeader()) {
-            headers = model.newInstance(ZeebeTaskHeaders.class);
+            taskHeaders = model.newInstance(ZeebeTaskHeaders.class);
+
             if (props.getConnector().isUseResultVariableHeader()) {
-                headers.addChildElement(
-                        zeebeHeader(model, "resultVariable", props.getConnector().getResultVariable())
+                taskHeaders.addChildElement(
+                        zeebeHeader(
+                                model,
+                                "resultVariable",
+                                props.getConnector().getResultVariable()
+                        )
                 );
             }
-            headers.addChildElement(zeebeHeader(model, "X-Feature", "SpyglassV1"));
+
+            taskHeaders.addChildElement(zeebeHeader(model, "X-Feature", "SpyglassV1"));
         }
 
-        ext.addChildElement(taskDef);
-        ext.addChildElement(io);
-        if (headers != null) {
-            ext.addChildElement(headers);
+        extensionElements.addChildElement(taskDefinition);
+        extensionElements.addChildElement(ioMapping);
+
+        if (taskHeaders != null) {
+            extensionElements.addChildElement(taskHeaders);
         }
 
-        addZeebeProperty(model, svc, "spyglass", "true");
+        addZeebeProperty(model, serviceTask, "spyglass", "true");
 
-        io.addChildElement(zeebeOutput(model, "= spyglass.auto", "spyglassAuto"));
-        io.addChildElement(zeebeOutput(model, "= spyglass.outcome", "spyglassOutcome"));
-        io.addChildElement(zeebeOutput(model, "= spyglass.confidence", "spyglassConfidence"));
+        ioMapping.addChildElement(zeebeOutput(model, "= spyglass.auto", "spyglassAuto"));
+        ioMapping.addChildElement(zeebeOutput(model, "= spyglass.outcome", "spyglassOutcome"));
+        ioMapping.addChildElement(zeebeOutput(model, "= spyglass.confidence", "spyglassConfidence"));
 
-        applyTemplateMarker(svc);
+        applyTemplateMarker(serviceTask);
     }
 
     /**
-     * FEEL условие на поток
+     * Sets a FEEL condition expression on a sequence flow.
      */
     private void setPassCondition(BpmnModelInstance model, SequenceFlow flow, String feel) {
-        ConditionExpression cond = model.newInstance(ConditionExpression.class);
-        cond.setTextContent(feel);
-        flow.setConditionExpression(cond);
+        ConditionExpression conditionExpression = model.newInstance(ConditionExpression.class);
+        conditionExpression.setTextContent(feel);
+        flow.setConditionExpression(conditionExpression);
     }
 
     /**
-     * соединить два узла потоком
+     * Connects two flow nodes with a sequence flow.
      */
-    private static SequenceFlow connect(BpmnModelInstance model, Process process,
-                                        FlowNode src, FlowNode dst, String id) {
+    private static SequenceFlow connect(
+            BpmnModelInstance model,
+            Process process,
+            FlowNode source,
+            FlowNode target,
+            String id
+    ) {
         SequenceFlow flow = model.newInstance(SequenceFlow.class);
         flow.setId(id);
-        flow.setSource(src);
-        flow.setTarget(dst);
+        flow.setSource(source);
+        flow.setTarget(target);
+
         process.getFlowElements().add(flow);
-        src.getOutgoing().add(flow);
-        dst.getIncoming().add(flow);
+        source.getOutgoing().add(flow);
+        target.getIncoming().add(flow);
+
         return flow;
     }
 
     private static String uniqueId(BpmnModelInstance model, String base) {
         String id = base;
-        int i = 1;
-        while (model.getModelElementById(id) != null) id = base + "_" + (i++);
+        int index = 1;
+
+        while (model.getModelElementById(id) != null) {
+            id = base + "_" + index++;
+        }
+
         return id;
     }
 
-    /* =======================  DI + Layout  ======================= */
+    /* ================= Diagram Interchange / Layout ================= */
 
-    private void updateDi(BpmnModelInstance model,
-                          FlowNode prev, ServiceTask svc, io.camunda.zeebe.model.bpmn.instance.ExclusiveGateway gwBefore,
-                          UserTask manual, FlowNode gwAfter,
-                          String reusedIncomingId, String svcGwId, String passId, String fallbackId) {
-
+    private void updateDi(
+            BpmnModelInstance model,
+            FlowNode previousNode,
+            ServiceTask serviceTask,
+            ExclusiveGateway gatewayBeforeManual,
+            UserTask manualTask,
+            FlowNode gatewayAfterManual,
+            String reusedIncomingId,
+            String serviceToGatewayId,
+            String passId,
+            String fallbackId
+    ) {
         BpmnPlane plane = model.getModelElementsByType(BpmnDiagram.class).stream()
-                .findFirst().map(BpmnDiagram::getBpmnPlane).orElse(null);
-        if (plane == null) return;
+                .findFirst()
+                .map(BpmnDiagram::getBpmnPlane)
+                .orElse(null);
 
-        BpmnShape prevSh = findShape(plane, prev.getId()).orElse(null);
-        BpmnShape manualSh = findShape(plane, manual.getId()).orElse(null);
-        BpmnShape afterSh = findShape(plane, gwAfter.getId()).orElse(null);
+        if (plane == null) {
+            return;
+        }
+
+        BpmnShape previousShape = findShape(plane, previousNode.getId()).orElse(null);
+        BpmnShape manualShape = findShape(plane, manualTask.getId()).orElse(null);
+        BpmnShape afterShape = findShape(plane, gatewayAfterManual.getId()).orElse(null);
 
         double gapX = props.getLayout().getGapX();
-        double svcW = props.getLayout().getServiceTask().getWidth();
-        double svcH = props.getLayout().getServiceTask().getHeight();
-        double gwW = props.getLayout().getGateway().getWidth();
-        double gwH = props.getLayout().getGateway().getHeight();
-        double dropY = props.getLayout().getDropUserTaskY();
+        double serviceWidth = props.getLayout().getServiceTask().getWidth();
+        double serviceHeight = props.getLayout().getServiceTask().getHeight();
+        double gatewayWidth = props.getLayout().getGateway().getWidth();
+        double gatewayHeight = props.getLayout().getGateway().getHeight();
+        double dropUserTaskY = props.getLayout().getDropUserTaskY();
 
-        double prevRight = (prevSh != null) ? prevSh.getBounds().getX() + prevSh.getBounds().getWidth() : 200;
-        double baseY = (manualSh != null) ? manualSh.getBounds().getY()
-                : (prevSh != null ? prevSh.getBounds().getY() : 120);
+        double previousRight = previousShape != null
+                ? previousShape.getBounds().getX() + previousShape.getBounds().getWidth()
+                : 200;
 
-        // освободить место под [ServiceTask + Gateway]
-        double neededWidth = svcW + gapX + gwW;
-        double injectionX = prevRight + gapX;
+        double baseY = manualShape != null
+                ? manualShape.getBounds().getY()
+                : (previousShape != null ? previousShape.getBounds().getY() : 120);
+
+        // Make room for [ServiceTask + Gateway].
+        double neededWidth = serviceWidth + gapX + gatewayWidth;
+        double injectionX = previousRight + gapX;
         double delta = neededWidth + gapX;
+
         shiftElementsRight(plane, injectionX, delta);
 
-        // перечитать shapes после сдвига
-        prevSh = findShape(plane, prev.getId()).orElse(prevSh);
-        manualSh = findShape(plane, manual.getId()).orElse(manualSh);
-        afterSh = findShape(plane, gwAfter.getId()).orElse(afterSh);
+        previousShape = findShape(plane, previousNode.getId()).orElse(previousShape);
+        manualShape = findShape(plane, manualTask.getId()).orElse(manualShape);
+        afterShape = findShape(plane, gatewayAfterManual.getId()).orElse(afterShape);
 
-        double svcX = prevRight + gapX;
-        double svcY = baseY;
-        double gwX = svcX + svcW + gapX;
-        double gwY = svcY + 15;
+        double serviceX = previousRight + gapX;
+        double serviceY = baseY;
+        double gatewayX = serviceX + serviceWidth + gapX;
+        double gatewayY = serviceY + 15;
 
-        BpmnShape svcSh = ensureShape(model, plane, svc, svcX, svcY, svcW, svcH);
-        BpmnShape gwBSh = ensureShape(model, plane, gwBefore, gwX, gwY, gwW, gwH);
+        BpmnShape serviceShape = ensureShape(
+                model,
+                plane,
+                serviceTask,
+                serviceX,
+                serviceY,
+                serviceWidth,
+                serviceHeight
+        );
 
-        // опустить UserTask
-        shiftElementDown(plane, manual, dropY);
-        manualSh = findShape(plane, manual.getId()).orElse(manualSh);
+        BpmnShape gatewayBeforeShape = ensureShape(
+                model,
+                plane,
+                gatewayBeforeManual,
+                gatewayX,
+                gatewayY,
+                gatewayWidth,
+                gatewayHeight
+        );
 
-        // прямые рёбра
-        if (prevSh != null) {
+        // Drop the user task down visually.
+        shiftElementDown(plane, manualTask, dropUserTaskY);
+        manualShape = findShape(plane, manualTask.getId()).orElse(manualShape);
+
+        if (previousShape != null) {
             BpmnEdge edge = ensureEdge(model, plane, reusedIncomingId);
-            setStraightEdge(model, edge,
-                    centerRight(prevSh.getBounds()), centerLeft(svcSh.getBounds()));
+            setStraightEdge(
+                    model,
+                    edge,
+                    centerRight(previousShape.getBounds()),
+                    centerLeft(serviceShape.getBounds())
+            );
             relayoutEdgeLabel(model, edge);
         }
 
         {
-            BpmnEdge edge = ensureEdge(model, plane, svcGwId);
-            setStraightEdge(model, edge,
-                    centerRight(svcSh.getBounds()), centerLeft(gwBSh.getBounds()));
+            BpmnEdge edge = ensureEdge(model, plane, serviceToGatewayId);
+            setStraightEdge(
+                    model,
+                    edge,
+                    centerRight(serviceShape.getBounds()),
+                    centerLeft(gatewayBeforeShape.getBounds())
+            );
             relayoutEdgeLabel(model, edge);
         }
 
-        if (afterSh != null) {
+        if (afterShape != null) {
             BpmnEdge edge = ensureEdge(model, plane, passId);
-            setStraightEdge(model, edge,
-                    centerRight(gwBSh.getBounds()), centerLeft(afterSh.getBounds()));
+            setStraightEdge(
+                    model,
+                    edge,
+                    centerRight(gatewayBeforeShape.getBounds()),
+                    centerLeft(afterShape.getBounds())
+            );
             relayoutEdgeLabel(model, edge);
         }
 
-        // ломаные вокруг UserTask
-        if (manualSh != null) {
+        // Draw the fallback path around the user task.
+        if (manualShape != null) {
             BpmnEdge edge = ensureEdge(model, plane, fallbackId);
-            setElbowEdgeVH(model, edge,
-                    centerBottom(gwBSh.getBounds()), centerLeft(manualSh.getBounds()), 30);
+            setElbowEdgeVH(
+                    model,
+                    edge,
+                    centerBottom(gatewayBeforeShape.getBounds()),
+                    centerLeft(manualShape.getBounds()),
+                    30
+            );
             relayoutEdgeLabel(model, edge);
         }
 
-        if (manualSh != null && afterSh != null) {
-            SequenceFlow manToAfter = manual.getOutgoing().stream()
-                    .filter(f -> f.getTarget() == gwAfter).findFirst().orElse(null);
-            if (manToAfter != null) {
-                BpmnEdge edge = ensureEdge(model, plane, manToAfter.getId());
-                setElbowEdgeHV(model, edge,
-                        centerRight(manualSh.getBounds()), centerBottom(afterSh.getBounds()), 30);
+        if (manualShape != null && afterShape != null) {
+            SequenceFlow manualToAfter = manualTask.getOutgoing().stream()
+                    .filter(flow -> flow.getTarget() == gatewayAfterManual)
+                    .findFirst()
+                    .orElse(null);
+
+            if (manualToAfter != null) {
+                BpmnEdge edge = ensureEdge(model, plane, manualToAfter.getId());
+                setElbowEdgeHV(
+                        model,
+                        edge,
+                        centerRight(manualShape.getBounds()),
+                        centerBottom(afterShape.getBounds()),
+                        30
+                );
                 relayoutEdgeLabel(model, edge);
             }
         }
@@ -531,77 +679,86 @@ public class RewriteService {
 
     private static Optional<BpmnShape> findShape(BpmnPlane plane, String elementId) {
         return plane.getChildElementsByType(BpmnShape.class).stream()
-                .filter(s -> s.getBpmnElement() != null && elementId.equals(s.getBpmnElement().getId()))
+                .filter(shape -> shape.getBpmnElement() != null
+                        && elementId.equals(shape.getBpmnElement().getId()))
                 .findFirst();
     }
 
     private static Optional<BpmnEdge> findEdge(BpmnPlane plane, String flowId) {
         return plane.getChildElementsByType(BpmnEdge.class).stream()
-                .filter(e -> e.getBpmnElement() != null && flowId.equals(e.getBpmnElement().getId()))
+                .filter(edge -> edge.getBpmnElement() != null
+                        && flowId.equals(edge.getBpmnElement().getId()))
                 .findFirst();
     }
 
     private static BpmnEdge ensureEdge(BpmnModelInstance model, BpmnPlane plane, String flowId) {
         return findEdge(plane, flowId).orElseGet(() -> {
-            BpmnEdge e = model.newInstance(BpmnEdge.class);
-            e.setBpmnElement(model.getModelElementById(flowId));
-            plane.addChildElement(e);
-            return e;
+            BpmnEdge edge = model.newInstance(BpmnEdge.class);
+            edge.setBpmnElement(model.getModelElementById(flowId));
+            plane.addChildElement(edge);
+            return edge;
         });
     }
 
-    private static BpmnShape ensureShape(BpmnModelInstance model, BpmnPlane plane,
-                                         BaseElement element, double x, double y, double w, double h) {
+    private static BpmnShape ensureShape(
+            BpmnModelInstance model,
+            BpmnPlane plane,
+            BaseElement element,
+            double x,
+            double y,
+            double width,
+            double height
+    ) {
         BpmnShape shape = findShape(plane, element.getId()).orElse(null);
 
         if (shape == null) {
             shape = model.newInstance(BpmnShape.class);
             shape.setBpmnElement(element);
 
-            Bounds b = model.newInstance(Bounds.class);
-            b.setX(x);
-            b.setY(y);
-            b.setWidth(w);
-            b.setHeight(h);
+            Bounds bounds = model.newInstance(Bounds.class);
+            bounds.setX(x);
+            bounds.setY(y);
+            bounds.setWidth(width);
+            bounds.setHeight(height);
 
-            shape.setBounds(b);
+            shape.setBounds(bounds);
             plane.addChildElement(shape);
             return shape;
         }
 
-        Bounds b = shape.getBounds();
-        if (b == null) {
-            b = model.newInstance(Bounds.class);
-            shape.setBounds(b);
+        Bounds bounds = shape.getBounds();
+        if (bounds == null) {
+            bounds = model.newInstance(Bounds.class);
+            shape.setBounds(bounds);
         }
 
-        b.setX(x);
-        b.setY(y);
-        b.setWidth(w);
-        b.setHeight(h);
+        bounds.setX(x);
+        bounds.setY(y);
+        bounds.setWidth(width);
+        bounds.setHeight(height);
 
         return shape;
     }
 
     private static void shiftElementsRight(BpmnPlane plane, double thresholdX, double delta) {
         for (BpmnShape shape : plane.getChildElementsByType(BpmnShape.class)) {
-            Bounds b = shape.getBounds();
-            if (b != null && b.getX() >= thresholdX) {
+            Bounds bounds = shape.getBounds();
+            if (bounds != null && bounds.getX() >= thresholdX) {
                 shiftShapeWithLabel(shape, delta, 0);
             }
         }
 
         for (BpmnEdge edge : plane.getChildElementsByType(BpmnEdge.class)) {
-            for (Waypoint w : edge.getWaypoints()) {
-                if (w.getX() >= thresholdX) {
-                    w.setX(w.getX() + delta);
+            for (Waypoint waypoint : edge.getWaypoints()) {
+                if (waypoint.getX() >= thresholdX) {
+                    waypoint.setX(waypoint.getX() + delta);
                 }
             }
 
             if (edge.getBpmnLabel() != null && edge.getBpmnLabel().getBounds() != null) {
-                Bounds lb = edge.getBpmnLabel().getBounds();
-                if (lb.getX() >= thresholdX) {
-                    lb.setX(lb.getX() + delta);
+                Bounds labelBounds = edge.getBpmnLabel().getBounds();
+                if (labelBounds.getX() >= thresholdX) {
+                    labelBounds.setX(labelBounds.getX() + delta);
                 }
             }
         }
@@ -616,40 +773,48 @@ public class RewriteService {
         for (BpmnEdge edge : plane.getChildElementsByType(BpmnEdge.class)) {
             if (edge.getBpmnElement() instanceof SequenceFlow flow) {
                 if (flow.getSource() == element || flow.getTarget() == element) {
-                    for (Waypoint w : edge.getWaypoints()) {
-                        w.setY(w.getY() + deltaY);
+                    for (Waypoint waypoint : edge.getWaypoints()) {
+                        waypoint.setY(waypoint.getY() + deltaY);
                     }
                 }
             }
         }
     }
 
-    private static void setStraightEdge(BpmnModelInstance model, BpmnEdge edge, Pt p1, Pt p2) {
+    private static void setStraightEdge(BpmnModelInstance model, BpmnEdge edge, Pt from, Pt to) {
         edge.getWaypoints().clear();
+
         Waypoint w1 = model.newInstance(Waypoint.class);
-        w1.setX(p1.x);
-        w1.setY(p1.y);
+        w1.setX(from.x);
+        w1.setY(from.y);
+
         Waypoint w2 = model.newInstance(Waypoint.class);
-        w2.setX(p2.x);
-        w2.setY(p2.y);
+        w2.setX(to.x);
+        w2.setY(to.y);
+
         edge.getWaypoints().add(w1);
         edge.getWaypoints().add(w2);
     }
 
     private static void setElbowEdgeVH(BpmnModelInstance model, BpmnEdge edge, Pt from, Pt to, double pad) {
         edge.getWaypoints().clear();
+
         Waypoint a = model.newInstance(Waypoint.class);
         a.setX(from.x);
         a.setY(from.y);
+
         Waypoint b = model.newInstance(Waypoint.class);
         b.setX(from.x);
         b.setY(to.y);
+
         Waypoint c = model.newInstance(Waypoint.class);
-        c.setX(to.x + ((to.x < from.x) ? pad : -pad));
+        c.setX(to.x + (to.x < from.x ? pad : -pad));
         c.setY(to.y);
+
         Waypoint d = model.newInstance(Waypoint.class);
         d.setX(to.x);
         d.setY(to.y);
+
         edge.getWaypoints().add(a);
         edge.getWaypoints().add(b);
         edge.getWaypoints().add(c);
@@ -658,38 +823,43 @@ public class RewriteService {
 
     private static void setElbowEdgeHV(BpmnModelInstance model, BpmnEdge edge, Pt from, Pt to, double pad) {
         edge.getWaypoints().clear();
+
         Waypoint a = model.newInstance(Waypoint.class);
         a.setX(from.x);
         a.setY(from.y);
+
         Waypoint b = model.newInstance(Waypoint.class);
         b.setX(to.x);
         b.setY(from.y);
+
         Waypoint c = model.newInstance(Waypoint.class);
         c.setX(to.x);
-        c.setY(to.y + ((to.y < from.y) ? pad : -pad));
+        c.setY(to.y + (to.y < from.y ? pad : -pad));
+
         Waypoint d = model.newInstance(Waypoint.class);
         d.setX(to.x);
         d.setY(to.y);
+
         edge.getWaypoints().add(a);
         edge.getWaypoints().add(b);
         edge.getWaypoints().add(c);
         edge.getWaypoints().add(d);
     }
 
-    private static Pt centerLeft(Bounds b) {
-        return new Pt(b.getX(), b.getY() + b.getHeight() / 2);
+    private static Pt centerLeft(Bounds bounds) {
+        return new Pt(bounds.getX(), bounds.getY() + bounds.getHeight() / 2);
     }
 
-    private static Pt centerRight(Bounds b) {
-        return new Pt(b.getX() + b.getWidth(), b.getY() + b.getHeight() / 2);
+    private static Pt centerRight(Bounds bounds) {
+        return new Pt(bounds.getX() + bounds.getWidth(), bounds.getY() + bounds.getHeight() / 2);
     }
 
-    private static Pt centerTop(Bounds b) {
-        return new Pt(b.getX() + b.getWidth() / 2, b.getY());
+    private static Pt centerTop(Bounds bounds) {
+        return new Pt(bounds.getX() + bounds.getWidth() / 2, bounds.getY());
     }
 
-    private static Pt centerBottom(Bounds b) {
-        return new Pt(b.getX() + b.getWidth() / 2, b.getY() + b.getHeight());
+    private static Pt centerBottom(Bounds bounds) {
+        return new Pt(bounds.getX() + bounds.getWidth() / 2, bounds.getY() + bounds.getHeight());
     }
 
     private record Pt(double x, double y) {
@@ -697,30 +867,30 @@ public class RewriteService {
 
     /* ---------- Zeebe helper creators ---------- */
 
-    private ZeebeInput zeebeInput(BpmnModelInstance m, String name, String expr) {
-        ZeebeInput inp = m.newInstance(ZeebeInput.class);
-        inp.setSource(expr);
-        inp.setTarget(name);
-        return inp;
+    private ZeebeInput zeebeInput(BpmnModelInstance model, String name, String expression) {
+        ZeebeInput input = model.newInstance(ZeebeInput.class);
+        input.setSource(expression);
+        input.setTarget(name);
+        return input;
     }
 
-    private ZeebeOutput zeebeOutput(BpmnModelInstance m, String source, String target) {
-        ZeebeOutput out = m.newInstance(ZeebeOutput.class);
-        out.setSource(source);
-        out.setTarget(target);
-        return out;
+    private ZeebeOutput zeebeOutput(BpmnModelInstance model, String source, String target) {
+        ZeebeOutput output = model.newInstance(ZeebeOutput.class);
+        output.setSource(source);
+        output.setTarget(target);
+        return output;
     }
 
-    private ZeebeHeader zeebeHeader(BpmnModelInstance m, String key, String val) {
-        ZeebeHeader h = m.newInstance(ZeebeHeader.class);
-        h.setKey(key);
-        h.setValue(val);
-        return h;
+    private ZeebeHeader zeebeHeader(BpmnModelInstance model, String key, String value) {
+        ZeebeHeader header = model.newInstance(ZeebeHeader.class);
+        header.setKey(key);
+        header.setValue(value);
+        return header;
     }
 
     private void markInjected(BpmnModelInstance model, FlowNode... nodes) {
-        for (FlowNode n : nodes) {
-            addZeebeProperty(model, n, "spyglass", "true");
+        for (FlowNode node : nodes) {
+            addZeebeProperty(model, node, "spyglass", "true");
         }
     }
 
@@ -731,35 +901,33 @@ public class RewriteService {
             SequenceFlow oldFlow,
             FlowNode newTarget
     ) {
-        ConditionExpression oldCond = oldFlow.getConditionExpression();
+        ConditionExpression oldCondition = oldFlow.getConditionExpression();
         boolean isDefault = oldFlow.equals(gateway.getDefault());
 
-        // detach old
         oldFlow.getSource().getOutgoing().remove(oldFlow);
         oldFlow.getTarget().getIncoming().remove(oldFlow);
         process.getFlowElements().remove(oldFlow);
 
-        // create new
-        SequenceFlow nf = model.newInstance(SequenceFlow.class);
-        nf.setId(oldFlow.getId());
-        nf.setSource(gateway);
-        nf.setTarget(newTarget);
+        SequenceFlow newFlow = model.newInstance(SequenceFlow.class);
+        newFlow.setId(oldFlow.getId());
+        newFlow.setSource(gateway);
+        newFlow.setTarget(newTarget);
 
-        if (oldCond != null) {
-            ConditionExpression ce = model.newInstance(ConditionExpression.class);
-            ce.setTextContent(oldCond.getTextContent());
-            nf.setConditionExpression(ce);
+        if (oldCondition != null) {
+            ConditionExpression copiedCondition = model.newInstance(ConditionExpression.class);
+            copiedCondition.setTextContent(oldCondition.getTextContent());
+            newFlow.setConditionExpression(copiedCondition);
         }
 
-        process.getFlowElements().add(nf);
-        gateway.getOutgoing().add(nf);
-        newTarget.getIncoming().add(nf);
+        process.getFlowElements().add(newFlow);
+        gateway.getOutgoing().add(newFlow);
+        newTarget.getIncoming().add(newFlow);
 
         if (isDefault) {
-            gateway.setDefault(nf);
+            gateway.setDefault(newFlow);
         }
 
-        return nf;
+        return newFlow;
     }
 
     private static void shiftShapeWithLabel(BpmnShape shape, double dx, double dy) {
@@ -767,15 +935,15 @@ public class RewriteService {
             return;
         }
 
-        Bounds b = shape.getBounds();
-        b.setX(b.getX() + dx);
-        b.setY(b.getY() + dy);
+        Bounds bounds = shape.getBounds();
+        bounds.setX(bounds.getX() + dx);
+        bounds.setY(bounds.getY() + dy);
 
         var label = shape.getBpmnLabel();
         if (label != null && label.getBounds() != null) {
-            Bounds lb = label.getBounds();
-            lb.setX(lb.getX() + dx);
-            lb.setY(lb.getY() + dy);
+            Bounds labelBounds = label.getBounds();
+            labelBounds.setX(labelBounds.getX() + dx);
+            labelBounds.setY(labelBounds.getY() + dy);
         }
     }
 
@@ -789,10 +957,10 @@ public class RewriteService {
             return;
         }
 
-        Bounds lb = label.getBounds();
-        if (lb == null) {
-            lb = model.newInstance(Bounds.class);
-            label.setBounds(lb);
+        Bounds labelBounds = label.getBounds();
+        if (labelBounds == null) {
+            labelBounds = model.newInstance(Bounds.class);
+            label.setBounds(labelBounds);
         }
 
         List<Waypoint> waypoints = new ArrayList<>(edge.getWaypoints());
@@ -815,13 +983,12 @@ public class RewriteService {
         double midX = (a.getX() + b.getX()) / 2.0;
         double midY = (a.getY() + b.getY()) / 2.0;
 
-        double width = lb.getWidth() > 0 ? lb.getWidth() : 90;
-        double height = lb.getHeight() > 0 ? lb.getHeight() : 20;
+        double width = labelBounds.getWidth() > 0 ? labelBounds.getWidth() : 90;
+        double height = labelBounds.getHeight() > 0 ? labelBounds.getHeight() : 20;
 
-        lb.setX(midX - width / 2.0);
-        lb.setY(midY - height - 5);
-        lb.setWidth(width);
-        lb.setHeight(height);
+        labelBounds.setX(midX - width / 2.0);
+        labelBounds.setY(midY - height - 5);
+        labelBounds.setWidth(width);
+        labelBounds.setHeight(height);
     }
 }
-
