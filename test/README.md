@@ -36,12 +36,14 @@ Expected: Approve + auto=true
 ```json
 {
   "applicantName": "John Carter",
+  "age": 35,
   "loanAmount": 8000,
   "monthlyIncome": 4200,
   "existingDebt": 300,
   "employmentStatus": "FULL_TIME",
   "loanPurpose": "CAR",
-  "requestedTermMonths": 24
+  "requestedTermMonths": 24,
+  "creditScore": 720
 }
 ```
 
@@ -51,12 +53,14 @@ Expected: Decline + auto=true
 ```json
 {
   "applicantName": "Michael Reed",
+  "age": 42,
   "loanAmount": 50000,
   "monthlyIncome": 1800,
   "existingDebt": 1200,
   "employmentStatus": "UNEMPLOYED",
   "loanPurpose": "BUSINESS",
-  "requestedTermMonths": 12
+  "requestedTermMonths": 12,
+  "creditScore": 380
 }
 ```
 
@@ -66,41 +70,48 @@ Expected: Manual review likely
 ```json
 {
   "applicantName": "Anna Novak",
+  "age": 29,
   "loanAmount": 15000,
   "monthlyIncome": 2600,
   "existingDebt": 700,
   "employmentStatus": "PART_TIME",
   "loanPurpose": "PERSONAL",
-  "requestedTermMonths": 36
+  "requestedTermMonths": 36,
+  "creditScore": 610
 }
 ```
 
 ### Case 4 — Guardrail Forced Decline
 Expected: Decline via guardrail
-
+age < 18
+creditScore < 300
 ```json
 {
   "applicantName": "Sara Bell",
-  "loanAmount": 20000,
+  "age": 22,
+  "loanAmount": 12000,
   "monthlyIncome": 3500,
   "existingDebt": 200,
-  "employmentStatus": "UNEMPLOYED",
+  "employmentStatus": "FULL_TIME",
   "loanPurpose": "HOME_IMPROVEMENT",
-  "requestedTermMonths": 48
+  "requestedTermMonths": 24,
+  "creditScore": 250
 }
 ```
 
 ### Case 5 — High Debt Ratio Risk
 Expected: Borderline risky decision
-
+likely Decline or manual
 ```json
 {
   "applicantName": "Daniel Smith",
+  "age": 31,
   "loanAmount": 12000,
   "monthlyIncome": 2200,
   "existingDebt": 1100,
   "employmentStatus": "FULL_TIME",
   "loanPurpose": "CAR",
-  "requestedTermMonths": 18
+  "requestedTermMonths": 18,
+  "creditScore": 590
 }
 ```
