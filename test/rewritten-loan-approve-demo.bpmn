@@ -188,7 +188,7 @@
     </exclusiveGateway>
     <sequenceFlow id="flow_svc_gw" sourceRef="precheck_service" targetRef="gw_injected" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"/>
     <sequenceFlow id="flow_pass" sourceRef="gw_injected" targetRef="Gateway_LoanApproved" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL">
-      <conditionExpression id="conditionExpression_941ef15e-4c7e-4c1e-986a-207cc0767335">=spyglassAuto = true</conditionExpression>
+      <conditionExpression id="conditionExpression_e66d48b8-aea4-4a1d-8d22-9ec8a7a3cd6f">=spyglassAuto = true</conditionExpression>
     </sequenceFlow>
     <sequenceFlow id="flow_fallback" sourceRef="gw_injected" targetRef="UserTask_ReviewLoanApplication" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"/>
       
@@ -361,21 +361,21 @@
         <di:waypoint x="1192.0" y="240"/>
               
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNShape bpmnElement="precheck_service" id="BPMNShape_c969c4c0-b2cd-44ae-bf2d-aebe6b67aac1">
+      <bpmndi:BPMNShape bpmnElement="precheck_service" id="BPMNShape_39d150ae-67c6-430d-85b6-65f6bd9f9a4d">
         <dc:Bounds height="80.0" width="100.0" x="410.0" y="138.0"/>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape bpmnElement="gw_injected" id="BPMNShape_036140c8-13ac-4434-8f35-40bf2293ff9c">
+      <bpmndi:BPMNShape bpmnElement="gw_injected" id="BPMNShape_f23af0bb-4fbd-4f48-9d33-400e7e3d383d">
         <dc:Bounds height="50.0" width="50.0" x="550.0" y="153.0"/>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge bpmnElement="flow_svc_gw" id="BPMNEdge_2dda2270-0027-48d2-be2b-01d674d94f72">
+      <bpmndi:BPMNEdge bpmnElement="flow_svc_gw" id="BPMNEdge_66411fdf-b95d-45b8-ab98-dc312454703e">
         <di:waypoint x="510.0" y="178.0"/>
         <di:waypoint x="550.0" y="178.0"/>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge bpmnElement="flow_pass" id="BPMNEdge_7c07db6c-3615-4ff9-a5a0-13377dc3c0b2">
+      <bpmndi:BPMNEdge bpmnElement="flow_pass" id="BPMNEdge_c293d6f5-340a-4e86-9fdb-c64e460c751b">
         <di:waypoint x="600.0" y="178.0"/>
         <di:waypoint x="810.0" y="178.0"/>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge bpmnElement="flow_fallback" id="BPMNEdge_c096ca4e-99e5-4af2-9ac7-80215354adab">
+      <bpmndi:BPMNEdge bpmnElement="flow_fallback" id="BPMNEdge_1d6b55a7-e29f-4480-99b8-e97155e003a5">
         <di:waypoint x="575.0" y="203.0"/>
         <di:waypoint x="575.0" y="258.0"/>
         <di:waypoint x="630.0" y="258.0"/>
