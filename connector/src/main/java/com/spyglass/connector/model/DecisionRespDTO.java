@@ -3,7 +3,7 @@ package com.spyglass.connector.model;
 import java.util.List;
 import java.util.Map;
 
-// DecisionRespDTO — ответ от AI service
+// DecisionRespDTO — response from the AI service
 public record DecisionRespDTO(
         boolean auto,
         String outcome,

@@ -1,6 +1,6 @@
 package com.spyglass.connector.model;
 
-// DecisionInput — вход в коннектор (то, что прилетает из BPMN)
+// DecisionInput — the input to the connector (the data coming from BPMN)
 public record DecisionInput(
         String processId,
         String gatewayId,

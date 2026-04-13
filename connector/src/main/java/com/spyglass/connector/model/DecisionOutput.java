@@ -3,7 +3,7 @@ package com.spyglass.connector.model;
 import java.util.List;
 import java.util.Map;
 
-// DecisionOutput — то, что вернёт коннектор Zeebe
+// DecisionOutput — what the connector returns
 public record DecisionOutput(
         boolean auto,
         String outcome,
