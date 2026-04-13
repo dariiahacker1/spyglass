@@ -19,8 +19,24 @@ services:
       - "6333:6333"
     restart: unless-stopped
 
+#  ollama:
+  ##    profiles: ["ollama"]
+  ##    image: ollama/ollama:latest
+  ##    container_name: ollama
+  ##    ports:
+  ##      - "11434:11434"
+  ##    volumes:
+  ##      - ollama:/root/.ollama
+  ##    restart: unless-stopped
+  ##    cpus: 4.0
+  ##    mem_limit: 8g
+  ##    healthcheck:
+  ##      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+  ##      interval: 10s
+  ##      timeout: 5s
+  ##      retries: 20
   ollama:
-    profiles: ["ollama"]
+    profiles: [ "ollama" ]
     image: ollama/ollama:latest
     container_name: ollama
     ports:
@@ -28,10 +44,17 @@ services:
     volumes:
       - ollama:/root/.ollama
     restart: unless-stopped
-    cpus: 4.0
-    mem_limit: 8g
+    cpus: 6.0
+    mem_limit: 16g
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [ gpu ]
     healthcheck:
-      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      test: [ "CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1" ]
       interval: 10s
       timeout: 5s
       retries: 20
@@ -42,15 +65,15 @@ services:
     depends_on:
       ollama:
         condition: service_healthy
+    environment:
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-phi4-mini}"
     command:
-      - -sS
-      - -X
-      - POST
-      - http://ollama:11434/api/pull
-      - -H
-      - "Content-Type: application/json"
-      - -d
-      - '{"name":"phi4-mini"}'
+      - sh
+      - -c
+      - |
+        curl -sS -X POST http://ollama:11434/api/pull \
+          -H "Content-Type: application/json" \
+          -d "{\"model\":\"$OLLAMA_MODEL\",\"stream\":false}"
     restart: "no"
 
   spyglass-ai:
@@ -90,6 +113,8 @@ services:
       POSTGRES_PASSWORD: spyglass
     depends_on:
       qdrant:
+        condition: service_started
+      ollama:
         condition: service_started
     restart: unless-stopped
 

@@ -234,7 +234,7 @@ class OllamaProvider(BaseLLMProvider):
         self.timeout = float(os.getenv("LLM_TIMEOUT_SEC", "60"))
         self.temperature = float(os.getenv("LLM_TEMPERATURE", "0.0"))
         self.num_ctx = int(os.getenv("LLM_NUM_CTX", "1024"))
-        self.num_predict = int(os.getenv("LLM_NUM_PREDICT", "160"))
+        self.num_predict = int(os.getenv("LLM_NUM_PREDICT", "256"))
         self.stream = os.getenv("LLM_STREAM", "false").lower() == "true"
         self.session = requests.Session()
 
@@ -244,6 +244,7 @@ class OllamaProvider(BaseLLMProvider):
         payload = {
             "model": self.model,
             "stream": self.stream,
+            "think": False,
             "format": schema,
             "options": {
                 "temperature": self.temperature,
@@ -265,3 +266,42 @@ class OllamaProvider(BaseLLMProvider):
             raise RuntimeError(f"Ollama response missing message.content: {data}")
 
         return _normalize_llm_obj(_parse_json_text(text))
+
+# class OllamaProvider(BaseLLMProvider):
+#     def __init__(self) -> None:
+#         self.endpoint = os.getenv("OLLAMA_ENDPOINT", "http://ollama:11434/api/chat")
+#         self.model = os.getenv("OLLAMA_MODEL", "phi4-mini")
+#         self.timeout = float(os.getenv("LLM_TIMEOUT_SEC", "60"))
+#         self.temperature = float(os.getenv("LLM_TEMPERATURE", "0.0"))
+#         self.num_ctx = int(os.getenv("LLM_NUM_CTX", "1024"))
+#         self.num_predict = int(os.getenv("LLM_NUM_PREDICT", "160"))
+#         self.stream = os.getenv("LLM_STREAM", "false").lower() == "true"
+#         self.session = requests.Session()
+#
+#     def generate(self, policy: dict, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
+#         schema = build_json_schema(policy)
+#
+#         payload = {
+#             "model": self.model,
+#             "stream": self.stream,
+#             "format": schema,
+#             "options": {
+#                 "temperature": self.temperature,
+#                 "num_predict": self.num_predict,
+#                 "num_ctx": self.num_ctx,
+#             },
+#             "messages": [
+#                 {"role": "system", "content": system_prompt},
+#                 {"role": "user", "content": user_prompt},
+#             ],
+#         }
+#
+#         resp = self.session.post(self.endpoint, json=payload, timeout=self.timeout)
+#         resp.raise_for_status()
+#         data = resp.json()
+#
+#         text = ((data.get("message") or {}).get("content") or "").strip()
+#         if not text:
+#             raise RuntimeError(f"Ollama response missing message.content: {data}")
+#
+#         return _normalize_llm_obj(_parse_json_text(text))
