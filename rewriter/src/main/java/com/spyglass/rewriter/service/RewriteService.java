@@ -2,6 +2,7 @@ package com.spyglass.rewriter.service;
 
 import com.spyglass.rewriter.config.RewriterProps;
 import com.spyglass.rewriter.model.RewritePolicySpec;
+import com.spyglass.rewriter.model.RewritePreviewResponse;
 import com.spyglass.rewriter.model.RewriteProcessResponse;
 import com.spyglass.rewriter.persistence.ProcessEntity;
 import io.camunda.zeebe.model.bpmn.Bpmn;
@@ -49,6 +50,37 @@ public class RewriteService {
     private final RewriterProps props;
     private final PolicyQueryService policyQueryService;
     private final ProcessPersistenceService processPersistenceService;
+
+    public RewritePreviewResponse rewritePreview(
+            String processKey,
+            String name,
+            String originalBpmnXml,
+            String userTaskId,
+            String policyId
+    ) {
+        if (policyId == null || policyId.isBlank()) {
+            throw new IllegalArgumentException("policyId must not be blank");
+        }
+
+        if (userTaskId == null || userTaskId.isBlank()) {
+            throw new IllegalArgumentException("userTaskId must not be blank");
+        }
+
+        if (originalBpmnXml == null || originalBpmnXml.isBlank()) {
+            throw new IllegalArgumentException("originalBpmnXml must not be blank");
+        }
+
+        String rewrittenBpmnXml = rewrite(originalBpmnXml, userTaskId, policyId);
+
+        return new RewritePreviewResponse(
+                processKey,
+                name,
+                policyId,
+                userTaskId,
+                originalBpmnXml,
+                rewrittenBpmnXml
+        );
+    }
 
     public RewriteProcessResponse rewritePersistedProcess(String processKey) {
         ProcessEntity processEntity = processPersistenceService.getByProcessKeyOrThrow(processKey);

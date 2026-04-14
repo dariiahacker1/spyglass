@@ -1,11 +1,7 @@
 package com.spyglass.rewriter.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.spyglass.rewriter.model.CreatePolicyRequest;
-import com.spyglass.rewriter.model.CreateProcessRequest;
-import com.spyglass.rewriter.model.PolicyResponse;
-import com.spyglass.rewriter.model.ProcessResponse;
-import com.spyglass.rewriter.model.RewriteProcessResponse;
+import com.spyglass.rewriter.model.*;
 import com.spyglass.rewriter.persistence.PolicyEntity;
 import com.spyglass.rewriter.persistence.ProcessEntity;
 import com.spyglass.rewriter.service.PolicyPersistenceService;
@@ -130,6 +126,25 @@ public class RewriteController {
     @PostMapping("/processes/{processKey}/rewrite")
     public RewriteProcessResponse rewriteProcess(@PathVariable @NotBlank String processKey) {
         return rewriteService.rewritePersistedProcess(processKey);
+    }
+
+    @PostMapping(value = "/processes/rewrite-preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public RewritePreviewResponse rewritePreview(
+            @RequestPart("file") MultipartFile file,
+            @RequestPart("processKey") String processKey,
+            @RequestPart("name") String name,
+            @RequestPart("userTaskId") String userTaskId,
+            @RequestPart("policyId") String policyId
+    ) {
+        String originalBpmnXml = readRequiredUtf8File(file, "BPMN file");
+
+        return rewriteService.rewritePreview(
+                processKey,
+                name,
+                originalBpmnXml,
+                userTaskId,
+                policyId
+        );
     }
 
     private String readRequiredUtf8File(MultipartFile file, String fileDescription) {
