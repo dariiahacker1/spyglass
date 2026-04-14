@@ -1,331 +1,339 @@
 import { useEffect, useMemo, useState } from 'react';
 import BpmnPreview from './BpmnPreview';
+import {
+  uploadPolicyFile,
+  rewritePreview,
+  uploadProcessFile,
+  rewriteProcess,
+  getProcess,
+} from '../../shared/api/rewriterApi';
+
+function normalizeProcessKey(value) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/\.(bpmn|xml)$/i, '')
+    .replace(/\s+/g, '_')
+    .replace(/[^a-z0-9_]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
 
 export default function ProcessUploadForm({ onSuccess, onClose }) {
-    const [file, setFile] = useState(null);
-    const [processName, setProcessName] = useState('');
-    const [processId, setProcessId] = useState('');
-    const [originalXml, setOriginalXml] = useState('');
-    const [rewrittenXml, setRewrittenXml] = useState('');
-    const [userTaskId, setUserTaskId] = useState('');
-    const [status, setStatus] = useState('idle');
-    const [errorMessage, setErrorMessage] = useState('');
-    const [downloadUrl, setDownloadUrl] = useState('');
-    const [rewrittenFileName, setRewrittenFileName] = useState('');
+  const [policyFile, setPolicyFile] = useState(null);
+  const [processFile, setProcessFile] = useState(null);
+  const [name, setName] = useState('');
+  const [userTaskId, setUserTaskId] = useState('');
 
-    const canRewrite = useMemo(() => {
-        return Boolean(file && originalXml && userTaskId.trim());
-    }, [file, originalXml, userTaskId]);
+  const [originalXml, setOriginalXml] = useState('');
+  const [rewrittenXml, setRewrittenXml] = useState('');
 
-    const canSave = useMemo(() => {
-        return Boolean(
-            file &&
-            originalXml &&
-            processName.trim() &&
-            processId.trim() &&
-            userTaskId.trim()
+  const [policyId, setPolicyId] = useState('');
+  const [previewReady, setPreviewReady] = useState(false);
+  const [savedProcess, setSavedProcess] = useState(null);
+
+  const [downloadUrl, setDownloadUrl] = useState('');
+  const [downloadFileName, setDownloadFileName] = useState('rewritten-process.bpmn');
+
+  const [status, setStatus] = useState('idle');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const processKey = useMemo(() => {
+    return normalizeProcessKey(name) || normalizeProcessKey(processFile?.name || '') || 'process';
+  }, [name, processFile]);
+
+  const canRewrite = useMemo(() => {
+    return Boolean(policyFile && processFile && name.trim() && userTaskId.trim());
+  }, [policyFile, processFile, name, userTaskId]);
+
+  const canSave = useMemo(() => {
+    return Boolean(previewReady && policyId && processFile && name.trim() && userTaskId.trim());
+  }, [previewReady, policyId, processFile, name, userTaskId]);
+
+  useEffect(() => {
+    return () => {
+      if (downloadUrl) {
+        URL.revokeObjectURL(downloadUrl);
+      }
+    };
+  }, [downloadUrl]);
+
+  const resetDerivedState = () => {
+    setErrorMessage('');
+    setPreviewReady(false);
+    setSavedProcess(null);
+    setPolicyId('');
+    setRewrittenXml('');
+
+    if (downloadUrl) {
+      URL.revokeObjectURL(downloadUrl);
+      setDownloadUrl('');
+    }
+
+    setDownloadFileName('rewritten-process.bpmn');
+  };
+
+  const handlePolicyChange = (event) => {
+    const file = event.target.files?.[0] || null;
+    setPolicyFile(file);
+    resetDerivedState();
+  };
+
+  const handleProcessChange = async (event) => {
+    const file = event.target.files?.[0] || null;
+
+    setProcessFile(file);
+    resetDerivedState();
+
+    if (!file) {
+      setOriginalXml('');
+      return;
+    }
+
+    try {
+      const xml = await file.text();
+      setOriginalXml(xml);
+
+      if (!name.trim()) {
+        setName(file.name.replace(/\.(bpmn|xml)$/i, ''));
+      }
+    } catch (error) {
+      console.error(error);
+      setOriginalXml('');
+      setErrorMessage('Failed to read BPMN file.');
+    }
+  };
+
+  const handleRewrite = async () => {
+    if (!canRewrite) {
+      setErrorMessage('Upload policy, upload BPMN, enter name and user task ID.');
+      return;
+    }
+
+    try {
+      setStatus('rewriting');
+      setErrorMessage('');
+      setPreviewReady(false);
+      setSavedProcess(null);
+      setRewrittenXml('');
+
+      if (downloadUrl) {
+        URL.revokeObjectURL(downloadUrl);
+        setDownloadUrl('');
+      }
+
+      const uploadedPolicy = await uploadPolicyFile(policyFile);
+      const resolvedPolicyId = uploadedPolicy.policyId;
+
+      setPolicyId(resolvedPolicyId);
+
+      const preview = await rewritePreview({
+        file: processFile,
+        processKey,
+        name: name.trim(),
+        userTaskId: userTaskId.trim(),
+        policyId: resolvedPolicyId,
+      });
+
+      const nextOriginalXml = preview.originalBpmnXml || originalXml;
+      const nextRewrittenXml = preview.rewrittenBpmnXml || '';
+
+      setOriginalXml(nextOriginalXml);
+      setRewrittenXml(nextRewrittenXml);
+      setPreviewReady(Boolean(nextRewrittenXml));
+
+      if (nextRewrittenXml) {
+        const objectUrl = URL.createObjectURL(
+          new Blob([nextRewrittenXml], { type: 'application/xml;charset=utf-8' })
         );
-    }, [file, originalXml, processName, processId, userTaskId]);
+        setDownloadUrl(objectUrl);
+        setDownloadFileName(`${processKey || 'process'}-rewritten.bpmn`);
+      }
+    } catch (error) {
+      console.error(error);
+      setErrorMessage(error.message || 'Failed to rewrite preview.');
+    } finally {
+      setStatus('idle');
+    }
+  };
 
-    useEffect(() => {
-        return () => {
-            if (downloadUrl) {
-                URL.revokeObjectURL(downloadUrl);
-            }
-        };
-    }, [downloadUrl]);
+  const handleDownload = () => {
+    if (!downloadUrl) return;
 
-    const resetRewriteState = () => {
-        setStatus('idle');
-        setErrorMessage('');
-        setRewrittenXml('');
-        setRewrittenFileName('');
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = downloadFileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
 
-        if (downloadUrl) {
-            URL.revokeObjectURL(downloadUrl);
-            setDownloadUrl('');
-        }
-    };
+  const handleSave = async () => {
+    if (!canSave) {
+      setErrorMessage('Run rewrite preview first.');
+      return;
+    }
 
-    const handleFileChange = async (event) => {
-        const selectedFile = event.target.files?.[0];
+    try {
+      setStatus('saving');
+      setErrorMessage('');
 
-        resetRewriteState();
+      await uploadProcessFile({
+        file: processFile,
+        processKey,
+        name: name.trim(),
+        userTaskId: userTaskId.trim(),
+        policyId,
+      });
 
-        if (!selectedFile) {
-            setFile(null);
-            setOriginalXml('');
-            return;
-        }
+      await rewriteProcess(processKey);
 
-        const isBpmnLike =
-            selectedFile.name.endsWith('.bpmn') ||
-            selectedFile.name.endsWith('.xml') ||
-            selectedFile.type.includes('xml');
+      const saved = await getProcess(processKey);
+      setSavedProcess(saved);
+      onSuccess?.(saved);
+    } catch (error) {
+      console.error(error);
+      setErrorMessage(error.message || 'Failed to save process.');
+    } finally {
+      setStatus('idle');
+    }
+  };
 
-        if (!isBpmnLike) {
-            setFile(null);
-            setOriginalXml('');
-            setStatus('error');
-            setErrorMessage('Загрузи BPMN/XML файл.');
-            return;
-        }
+  return (
+    <section className="upload-grid">
+      <div className="panel panel--form">
+        <div className="panel__header">
+          <div>
+            <p className="panel__eyebrow">New process</p>
+            <h2 className="panel__title">Rewrite preview</h2>
+          </div>
+        </div>
 
-        try {
-            const text = await selectedFile.text();
+        <div className="upload-form">
+          <label className="field">
+            <span className="field__label">Name</span>
+            <input
+              type="text"
+              className="text-input"
+              placeholder="Order Approval"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                resetDerivedState();
+              }}
+            />
+          </label>
 
-            setFile(selectedFile);
-            setOriginalXml(text);
+          <label className="field">
+            <span className="field__label">Policy</span>
+            <label className="file-dropzone">
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={handlePolicyChange}
+                className="file-dropzone__input"
+              />
+              <span className="file-dropzone__title">
+                {policyFile ? policyFile.name : 'Select policy JSON'}
+              </span>
+              <span className="file-dropzone__subtitle">JSON policy file</span>
+            </label>
+          </label>
 
-            if (!processName.trim()) {
-                const baseName = selectedFile.name.replace(/\.(bpmn|xml)$/i, '');
-                setProcessName(baseName);
-            }
+          <label className="field">
+            <span className="field__label">BPMN file</span>
+            <label className="file-dropzone">
+              <input
+                type="file"
+                accept=".bpmn,.xml"
+                onChange={handleProcessChange}
+                className="file-dropzone__input"
+              />
+              <span className="file-dropzone__title">
+                {processFile ? processFile.name : 'Select BPMN file'}
+              </span>
+              <span className="file-dropzone__subtitle">.bpmn or .xml</span>
+            </label>
+          </label>
 
-            if (!processId.trim()) {
-                const normalizedId = selectedFile.name
-                    .replace(/\.(bpmn|xml)$/i, '')
-                    .trim()
-                    .toLowerCase()
-                    .replace(/\s+/g, '_')
-                    .replace(/[^a-z0-9_]/g, '_');
-                setProcessId(normalizedId);
-            }
-        } catch (error) {
-            console.error(error);
-            setFile(null);
-            setOriginalXml('');
-            setStatus('error');
-            setErrorMessage('Не удалось прочитать файл.');
-        }
-    };
+          <label className="field">
+            <span className="field__label">User task ID</span>
+            <input
+              type="text"
+              className="text-input"
+              placeholder="reviewTask"
+              value={userTaskId}
+              onChange={(e) => {
+                setUserTaskId(e.target.value);
+                resetDerivedState();
+              }}
+            />
+          </label>
 
-    const handleRewrite = async (event) => {
-        event.preventDefault();
+          <button
+            type="button"
+            className="primary-button"
+            disabled={!canRewrite || status !== 'idle'}
+            onClick={handleRewrite}
+          >
+            {status === 'rewriting' ? 'Rewriting...' : 'Rewrite'}
+          </button>
 
-        if (!canRewrite) {
-            setStatus('error');
-            setErrorMessage('Нужны файл и userTaskId.');
-            return;
-        }
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={!downloadUrl || status !== 'idle'}
+            onClick={handleDownload}
+          >
+            Download rewritten BPMN
+          </button>
 
-        try {
-            setStatus('loading');
-            setErrorMessage('');
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={!canSave || status !== 'idle'}
+            onClick={handleSave}
+          >
+            {status === 'saving' ? 'Saving...' : 'Save process'}
+          </button>
 
-            if (downloadUrl) {
-                URL.revokeObjectURL(downloadUrl);
-                setDownloadUrl('');
-            }
+          {savedProcess ? (
+            <div className="message message--success">Process saved successfully.</div>
+          ) : null}
 
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('userTaskId', userTaskId.trim());
+          {errorMessage ? (
+            <div className="message message--error">{errorMessage}</div>
+          ) : null}
 
-            const response = await fetch('/api/v1/rewrite/file', {
-                method: 'POST',
-                body: formData,
-            });
+          {onClose ? (
+            <button type="button" className="secondary-button" onClick={onClose}>
+              Cancel
+            </button>
+          ) : null}
+        </div>
+      </div>
 
-            if (!response.ok) {
-                const text = await response.text();
-                throw new Error(text || `Request failed: ${response.status}`);
-            }
+      <div className="panel panel--preview-stack">
+        <div className="panel__header">
+          <div>
+            <p className="panel__eyebrow">Preview</p>
+            <h2 className="panel__title">Original and rewritten BPMN</h2>
+          </div>
+        </div>
 
-            const blob = await response.blob();
-            const rewrittenText = await blob.text();
-
-            const contentDisposition = response.headers.get('content-disposition') || '';
-            const match = contentDisposition.match(/filename="?([^"]+)"?/i);
-            const fileName = match?.[1] || `rewritten-${file.name}`;
-
-            const objectUrl = URL.createObjectURL(
-                new Blob([rewrittenText], { type: 'application/xml' })
-            );
-
-            setRewrittenXml(rewrittenText);
-            setDownloadUrl(objectUrl);
-            setRewrittenFileName(fileName);
-            setStatus('success');
-        } catch (error) {
-            console.error('Rewrite failed:', error);
-            setStatus('error');
-            setErrorMessage(error.message || 'Failed to rewrite BPMN.');
-        }
-    };
-
-    const handleDownload = () => {
-        if (!downloadUrl) return;
-
-        const link = document.createElement('a');
-        link.href = downloadUrl;
-        link.download = rewrittenFileName || 'rewritten-process.bpmn';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-    };
-
-    const handleSaveProcess = () => {
-        if (!canSave) {
-            setStatus('error');
-            setErrorMessage('Заполни process name, process id, userTaskId и загрузи BPMN.');
-            return;
-        }
-
-        const processPayload = {
-            id: processId.trim(),
-            name: processName.trim(),
-            userTaskId: userTaskId.trim(),
-            fileName: file?.name || `${processId.trim()}.bpmn`,
-            originalXml,
-            rewrittenXml,
-            updatedAt: new Date().toLocaleString(),
-        };
-
-        if (onSuccess) {
-            onSuccess(processPayload);
-        }
-    };
-
-    return (
-        <section className="upload-grid">
-            <div className="panel panel--form">
-                <div className="panel__header">
-                    <div>
-                        <p className="panel__eyebrow">Rewrite configuration</p>
-                        <h2 className="panel__title">Upload process</h2>
-                    </div>
-                </div>
-
-                <form className="upload-form" onSubmit={handleRewrite}>
-                    <label className="field">
-                        <span className="field__label">Process name</span>
-                        <input
-                            type="text"
-                            className="text-input"
-                            placeholder="e.g. Order Approval"
-                            value={processName}
-                            onChange={(e) => setProcessName(e.target.value)}
-                        />
-                    </label>
-
-                    <label className="field">
-                        <span className="field__label">Process ID</span>
-                        <input
-                            type="text"
-                            className="text-input"
-                            placeholder="e.g. order_approve"
-                            value={processId}
-                            onChange={(e) => setProcessId(e.target.value)}
-                        />
-                    </label>
-
-                    <label className="field">
-                        <span className="field__label">BPMN file</span>
-                        <label className="file-dropzone">
-                            <input
-                                type="file"
-                                accept=".bpmn,.xml"
-                                onChange={handleFileChange}
-                                className="file-dropzone__input"
-                            />
-                            <span className="file-dropzone__title">
-                                {file ? file.name : 'Drop BPMN here or click to upload'}
-                            </span>
-                            <span className="file-dropzone__subtitle">
-                                Supported: .bpmn, .xml
-                            </span>
-                        </label>
-                    </label>
-
-                    <label className="field">
-                        <span className="field__label">User Task ID</span>
-                        <input
-                            type="text"
-                            className="text-input"
-                            placeholder="e.g. review"
-                            value={userTaskId}
-                            onChange={(e) => setUserTaskId(e.target.value)}
-                        />
-                    </label>
-
-                    <div className="endpoint-box">
-                        <span className="endpoint-box__label">Target endpoint</span>
-                        <code className="endpoint-box__code">POST /api/v1/rewrite/file</code>
-                    </div>
-
-                    <button
-                        type="submit"
-                        className="primary-button"
-                        disabled={!canRewrite || status === 'loading'}
-                    >
-                        {status === 'loading' ? 'Rewriting...' : 'Rewrite process'}
-                    </button>
-
-                    {rewrittenXml && (
-                        <button
-                            type="button"
-                            className="secondary-button"
-                            onClick={handleDownload}
-                        >
-                            Download rewritten BPMN
-                        </button>
-                    )}
-
-                    <button
-                        type="button"
-                        className="secondary-button"
-                        onClick={handleSaveProcess}
-                        disabled={!canSave}
-                    >
-                        Save process
-                    </button>
-
-                    {onClose && (
-                        <button
-                            type="button"
-                            className="secondary-button"
-                            onClick={onClose}
-                        >
-                            Cancel
-                        </button>
-                    )}
-
-                    {status === 'success' && (
-                        <div className="message message--success">
-                            Rewrite complete. Preview updated.
-                        </div>
-                    )}
-
-                    {status === 'error' && (
-                        <div className="message message--error">{errorMessage}</div>
-                    )}
-                </form>
-            </div>
-
-            <div className="panel panel--preview-stack">
-                <div className="panel__header">
-                    <div>
-                        <p className="panel__eyebrow">Process comparison</p>
-                        <h2 className="panel__title">Original vs rewritten</h2>
-                    </div>
-                </div>
-
-                <div className="preview-split">
-                    <BpmnPreview
-                        key={originalXml || 'empty-original'}
-                        xml={originalXml}
-                        title="Original BPMN"
-                        userTaskId={userTaskId}
-                    />
-                    <BpmnPreview
-                        key={rewrittenXml || 'empty-rewritten'}
-                        xml={rewrittenXml}
-                        title="Rewritten BPMN"
-                        userTaskId={userTaskId}
-                    />
-                </div>
-            </div>
-        </section>
-    );
+        <div className="preview-split">
+          <BpmnPreview
+            key={`original-${processFile?.name || 'empty'}-${originalXml.length}`}
+            xml={originalXml}
+            title="Original BPMN"
+          />
+          <BpmnPreview
+            key={`rewritten-${rewrittenXml.length}`}
+            xml={rewrittenXml}
+            title="Rewritten BPMN"
+          />
+        </div>
+      </div>
+    </section>
+  );
 }

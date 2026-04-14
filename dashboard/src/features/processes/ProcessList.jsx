@@ -1,25 +1,29 @@
 import ProcessCard from './ProcessCard';
 
-export default function ProcessList({ processes }) {
-    if (!processes.length) {
-        return (
-            <section className="empty-processes">
-                <div className="empty-processes__inner">
-                    <p className="empty-processes__eyebrow">No processes yet</p>
-                    <h2 className="empty-processes__title">Your process catalog is empty</h2>
-                    <p className="empty-processes__copy">
-                        Add a new BPMN process and it will appear here with a visual preview.
-                    </p>
-                </div>
-            </section>
-        );
-    }
-
+export default function ProcessList({ processes, onOpenProcess }) {
+  if (!processes.length) {
     return (
-        <section className="process-card-grid">
-            {processes.map((process) => (
-                <ProcessCard key={`${process.id}-${process.updatedAt}`} process={process} />
-            ))}
-        </section>
+      <section className="empty-processes">
+        <div className="empty-processes__inner">
+          <p className="empty-processes__eyebrow">No processes yet</p>
+          <h2 className="empty-processes__title">No uploaded processes</h2>
+          <p className="empty-processes__copy">
+            Rewrite a BPMN process and save it to see it here.
+          </p>
+        </div>
+      </section>
     );
+  }
+
+  return (
+    <section className="process-card-grid">
+      {processes.map((process) => (
+        <ProcessCard
+          key={process.processKey}
+          process={process}
+          onOpen={onOpenProcess}
+        />
+      ))}
+    </section>
+  );
 }
