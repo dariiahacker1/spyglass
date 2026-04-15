@@ -53,9 +53,11 @@ public class SpyglassConnector implements OutboundConnectorFunction {
 
     @Override
     public Object execute(OutboundConnectorContext ctx) throws Exception {
+        final long startedAt = System.nanoTime();
+
         final DecisionInput in = ctx.bindVariables(DecisionInput.class);
         final JobContext job = ctx.getJobContext();
-//        final WebClient http = webClientBuilder.build();
+//    final WebClient http = webClientBuilder.build();
         final WebClient http = webClientBuilder
                 .defaultHeaders(headers ->
                         headers.setBasicAuth("demo", "demo"))
@@ -76,14 +78,18 @@ public class SpyglassConnector implements OutboundConnectorFunction {
             throw new ValidationException("gatewayId must not be empty");
         }
 
+        final long contextSpecStartedAt = System.nanoTime();
         final PolicyContextSpecDTO contextSpec = fetchContextSpec(http, in.aiUrl(), policyId);
+        final long contextSpecDurationMs = nanosToMillis(System.nanoTime() - contextSpecStartedAt);
 
         final List<String> whitelist = contextSpec.variableWhitelist() != null
                 ? contextSpec.variableWhitelist()
                 : List.of();
 
+        final long variablesStartedAt = System.nanoTime();
         final Map<String, Object> businessVariables =
                 fetchVariablesByProcessInstanceKey(http, processInstanceKey, whitelist);
+        final long variableFetchDurationMs = nanosToMillis(System.nanoTime() - variablesStartedAt);
 
         log.debug("Spyglass connector resolved policyId={}, processInstanceKey={}, fetchedVariables={}",
                 policyId, processInstanceKey, businessVariables);
@@ -105,6 +111,7 @@ public class SpyglassConnector implements OutboundConnectorFunction {
                 businessVariables
         );
 
+        final long decisionStartedAt = System.nanoTime();
         final DecisionRespDTO resp = http.post()
                 .uri(in.aiUrl() + "/v1/decision")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -119,12 +126,30 @@ public class SpyglassConnector implements OutboundConnectorFunction {
                 .bodyToMono(DecisionRespDTO.class)
                 .timeout(HTTP_TIMEOUT)
                 .block();
+        final long decisionCallDurationMs = nanosToMillis(System.nanoTime() - decisionStartedAt);
 
         if (resp == null) {
             throw new IllegalStateException("Empty decision response from AI service");
         }
 
         final Map<String, Object> patch = resp.patch() != null ? resp.patch() : Map.of();
+
+        final long totalDurationMs = nanosToMillis(System.nanoTime() - startedAt);
+
+        log.info(
+                "Spyglass timing: processInstanceKey={}, policyId={}, outcome={}, auto={}, confidence={}, " +
+                        "contextSpecMs={}, variableFetchMs={}, decisionCallMs={}, aiLatencyMs={}, totalMs={}",
+                processInstanceKey,
+                policyId,
+                resp.outcome(),
+                resp.auto(),
+                resp.confidence(),
+                contextSpecDurationMs,
+                variableFetchDurationMs,
+                decisionCallDurationMs,
+                resp.latencyMs(),
+                totalDurationMs
+        );
 
         return new DecisionOutput(
                 resp.auto(),
@@ -135,6 +160,10 @@ public class SpyglassConnector implements OutboundConnectorFunction {
                 resp.latencyMs(),
                 patch
         );
+    }
+
+    private static long nanosToMillis(long nanos) {
+        return nanos / 1_000_000;
     }
 
     private void validateInput(DecisionInput in) {
