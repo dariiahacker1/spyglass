@@ -1,390 +1,230 @@
-<?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" exporter="Camunda Modeler" exporterVersion="5.38.1" expressionLanguage="http://www.w3.org/1999/XPath" id="Definitions_LoanApprovalDemo" targetNamespace="http://spyglass.ai/bpmn" typeLanguage="http://www.w3.org/2001/XMLSchema">
-    
-  <bpmn:process id="loan_approval_demo" isClosed="false" isExecutable="true" name="Loan Approval Demo" processType="None">
-        
-    <bpmn:startEvent id="StartEvent_LoanSubmitted" isInterrupting="true" name="Loan Request Submitted" parallelMultiple="false">
-            
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" id="Definitions_LoanApprovalDemo" targetNamespace="http://spyglass.ai/bpmn" exporter="Camunda Modeler" exporterVersion="5.38.1">
+  <bpmn:process id="loan_approval_demo" name="Loan Approval Demo case 5 ollama" processType="None" isClosed="false" isExecutable="true">
+    <bpmn:startEvent id="StartEvent_LoanSubmitted" name="Loan Request Submitted">
       <bpmn:outgoing>Flow_Start_To_Submit</bpmn:outgoing>
-          
     </bpmn:startEvent>
-        
-    <bpmn:userTask camunda:assignee="applicant" completionQuantity="1" id="UserTask_SubmitLoanApplication" implementation="##unspecified" isForCompensation="false" name="Submit Loan Application" startQuantity="1">
-            
+    <bpmn:userTask id="UserTask_SubmitLoanApplication" name="Submit Loan Application" implementation="##unspecified" camunda:assignee="applicant">
       <bpmn:extensionElements>
-                
-        <zeebe:formDefinition formId="submit-loan-application-form"/>
-                
-        <zeebe:userTask/>
-              
+        <zeebe:formDefinition formId="submit-loan-application-form" />
+        <zeebe:userTask />
       </bpmn:extensionElements>
-            
       <bpmn:incoming>Flow_Start_To_Submit</bpmn:incoming>
-            
       <bpmn:outgoing>Flow_Submit_To_Review</bpmn:outgoing>
-          
     </bpmn:userTask>
-        
-    <bpmn:userTask camunda:assignee="loan.officer" completionQuantity="1" id="UserTask_ReviewLoanApplication" implementation="##unspecified" isForCompensation="false" name="Review Loan Application" startQuantity="1">
-            
+    <bpmn:userTask id="UserTask_ReviewLoanApplication" name="Review Loan Application" implementation="##unspecified" camunda:assignee="loan.officer">
       <bpmn:extensionElements>
-                
-        <zeebe:formDefinition formId="review-loan-application-form"/>
-                
-        <zeebe:userTask/>
-              
+        <zeebe:formDefinition formId="review-loan-application-form" />
+        <zeebe:userTask />
         <zeebe:properties>
-          <zeebe:property name="spyglass" value="true"/>
+          <zeebe:property name="spyglass" value="true" />
         </zeebe:properties>
       </bpmn:extensionElements>
-      <incoming xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL">flow_fallback</incoming>
-            
-      
+      <bpmn:incoming>flow_fallback</bpmn:incoming>
       <bpmn:outgoing>Flow_Review_To_Gateway</bpmn:outgoing>
-          
     </bpmn:userTask>
-        
-    <bpmn:exclusiveGateway gatewayDirection="Unspecified" id="Gateway_LoanApproved" name="Loan Approved?">
-            
+    <bpmn:exclusiveGateway id="Gateway_LoanApproved" name="Loan Approved?">
       <bpmn:incoming>Flow_Review_To_Gateway</bpmn:incoming>
-      <incoming xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL">flow_pass</incoming>
-            
+      <bpmn:incoming>flow_pass</bpmn:incoming>
       <bpmn:outgoing>Flow_Gateway_To_PrepareContract</bpmn:outgoing>
-            
       <bpmn:outgoing>Flow_Gateway_To_RegisterRejection</bpmn:outgoing>
-          
     </bpmn:exclusiveGateway>
-        
-    <bpmn:serviceTask completionQuantity="1" id="ServiceTask_PrepareLoanContract" implementation="##WebService" isForCompensation="false" name="Prepare Loan Contract" startQuantity="1">
-            
+    <bpmn:serviceTask id="ServiceTask_PrepareLoanContract" name="Prepare Loan Contract" implementation="##WebService">
       <bpmn:extensionElements>
-                
-        <zeebe:taskDefinition type="prepare-loan-contract"/>
-              
+        <zeebe:taskDefinition type="prepare-loan-contract" />
       </bpmn:extensionElements>
-            
       <bpmn:incoming>Flow_Gateway_To_PrepareContract</bpmn:incoming>
-            
       <bpmn:outgoing>Flow_PrepareContract_To_NotifyApproval</bpmn:outgoing>
-          
     </bpmn:serviceTask>
-        
-    <bpmn:serviceTask completionQuantity="1" id="ServiceTask_NotifyCustomerApproval" implementation="##WebService" isForCompensation="false" name="Notify Customer of Approval" startQuantity="1">
-            
+    <bpmn:serviceTask id="ServiceTask_NotifyCustomerApproval" name="Notify Customer of Approval" implementation="##WebService">
       <bpmn:extensionElements>
-                
-        <zeebe:taskDefinition type="notify-customer-approval"/>
-              
+        <zeebe:taskDefinition type="notify-customer-approval" />
       </bpmn:extensionElements>
-            
       <bpmn:incoming>Flow_PrepareContract_To_NotifyApproval</bpmn:incoming>
-            
       <bpmn:outgoing>Flow_NotifyApproval_To_EndApproved</bpmn:outgoing>
-          
     </bpmn:serviceTask>
-        
     <bpmn:endEvent id="EndEvent_Approved" name="Loan Approved">
-            
       <bpmn:incoming>Flow_NotifyApproval_To_EndApproved</bpmn:incoming>
-          
     </bpmn:endEvent>
-        
-    <bpmn:serviceTask completionQuantity="1" id="ServiceTask_RegisterLoanRejection" implementation="##WebService" isForCompensation="false" name="Register Loan Rejection" startQuantity="1">
-            
+    <bpmn:serviceTask id="ServiceTask_RegisterLoanRejection" name="Register Loan Rejection" implementation="##WebService">
       <bpmn:extensionElements>
-                
-        <zeebe:taskDefinition type="register-loan-rejection"/>
-              
+        <zeebe:taskDefinition type="register-loan-rejection" />
       </bpmn:extensionElements>
-            
       <bpmn:incoming>Flow_Gateway_To_RegisterRejection</bpmn:incoming>
-            
       <bpmn:outgoing>Flow_RegisterRejection_To_NotifyRejection</bpmn:outgoing>
-          
     </bpmn:serviceTask>
-        
-    <bpmn:serviceTask completionQuantity="1" id="ServiceTask_NotifyCustomerRejection" implementation="##WebService" isForCompensation="false" name="Notify Customer of Rejection" startQuantity="1">
-            
+    <bpmn:serviceTask id="ServiceTask_NotifyCustomerRejection" name="Notify Customer of Rejection" implementation="##WebService">
       <bpmn:extensionElements>
-                
-        <zeebe:taskDefinition type="notify-customer-rejection"/>
-              
+        <zeebe:taskDefinition type="notify-customer-rejection" />
       </bpmn:extensionElements>
-            
       <bpmn:incoming>Flow_RegisterRejection_To_NotifyRejection</bpmn:incoming>
-            
       <bpmn:outgoing>Flow_NotifyRejection_To_EndRejected</bpmn:outgoing>
-          
     </bpmn:serviceTask>
-        
     <bpmn:endEvent id="EndEvent_Rejected" name="Loan Rejected">
-            
       <bpmn:incoming>Flow_NotifyRejection_To_EndRejected</bpmn:incoming>
-          
     </bpmn:endEvent>
-        
-    <bpmn:sequenceFlow id="Flow_Start_To_Submit" sourceRef="StartEvent_LoanSubmitted" targetRef="UserTask_SubmitLoanApplication"/>
-        
-    <bpmn:sequenceFlow id="Flow_Submit_To_Review" sourceRef="UserTask_SubmitLoanApplication" targetRef="precheck_service"/>
-        
-    <bpmn:sequenceFlow id="Flow_Review_To_Gateway" sourceRef="UserTask_ReviewLoanApplication" targetRef="Gateway_LoanApproved"/>
-        
+    <bpmn:sequenceFlow id="Flow_Start_To_Submit" sourceRef="StartEvent_LoanSubmitted" targetRef="UserTask_SubmitLoanApplication" />
+    <bpmn:sequenceFlow id="Flow_Submit_To_Review" sourceRef="UserTask_SubmitLoanApplication" targetRef="precheck_service" />
+    <bpmn:sequenceFlow id="Flow_Review_To_Gateway" sourceRef="UserTask_ReviewLoanApplication" targetRef="Gateway_LoanApproved" />
     <bpmn:sequenceFlow id="Flow_Gateway_To_PrepareContract" sourceRef="Gateway_LoanApproved" targetRef="ServiceTask_PrepareLoanContract">
-            
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= decision = "Approve"</bpmn:conditionExpression>
-          
     </bpmn:sequenceFlow>
-        
     <bpmn:sequenceFlow id="Flow_Gateway_To_RegisterRejection" sourceRef="Gateway_LoanApproved" targetRef="ServiceTask_RegisterLoanRejection">
-            
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= decision = "Decline"</bpmn:conditionExpression>
-          
     </bpmn:sequenceFlow>
-        
-    <bpmn:sequenceFlow id="Flow_PrepareContract_To_NotifyApproval" sourceRef="ServiceTask_PrepareLoanContract" targetRef="ServiceTask_NotifyCustomerApproval"/>
-        
-    <bpmn:sequenceFlow id="Flow_NotifyApproval_To_EndApproved" sourceRef="ServiceTask_NotifyCustomerApproval" targetRef="EndEvent_Approved"/>
-        
-    <bpmn:sequenceFlow id="Flow_RegisterRejection_To_NotifyRejection" sourceRef="ServiceTask_RegisterLoanRejection" targetRef="ServiceTask_NotifyCustomerRejection"/>
-        
-    <bpmn:sequenceFlow id="Flow_NotifyRejection_To_EndRejected" sourceRef="ServiceTask_NotifyCustomerRejection" targetRef="EndEvent_Rejected"/>
-    <serviceTask id="precheck_service" name="Spyglass Decision" zeebe:modelerTemplate="spyglass-ai-decision-template" zeebe:modelerTemplateIcon="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAyIiBoZWlnaHQ9IjUwMSIgdmlld0JveD0iMCAwIDUwMiA1MDEiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0yNDIuNTA3IDMuNTEwNUMyNDcuMTk5IC0xLjE3MDIzIDI1NC44MDYgLTEuMTcwMTYgMjU5LjQ5NyAzLjUxMDVMNDk4LjQ4NSAyNDEuOTUzQzUwMy4xNzcgMjQ2LjYzNCA1MDMuMTc3IDI1NC4yMjMgNDk4LjQ4NSAyNTguOTA0TDI1OS40OTcgNDk3LjM0NUMyNTQuODA2IDUwMi4wMjYgMjQ3LjE5OSA1MDIuMDI2IDI0Mi41MDcgNDk3LjM0NUwzLjUxODY2IDI1OC45MDRDLTEuMTcyOTQgMjU0LjIyMyAtMS4xNzI4NCAyNDYuNjM0IDMuNTE4NjYgMjQxLjk1M0wyNDIuNTA3IDMuNTEwNVpNODAuMjAyMyAyNDkuMjIzTDI0OS43OTQgNDE4LjQyOEw0MTkuMzg3IDI0OS4yMjNMMjQ5Ljc5NCA4MC4wMTkzTDgwLjIwMjMgMjQ5LjIyM1pNMzIzLjQ4IDIxMC40NEMzNDUuMzIxIDIxMC40NCAzNjMuMDI2IDIyOC4xMDYgMzYzLjAyNiAyNDkuODk3QzM2My4wMjYgMjcxLjY4OCAzNDUuMzIxIDI4OS4zNTMgMzIzLjQ4IDI4OS4zNTNDMzA4LjIyMiAyODkuMzUzIDI5NC45ODUgMjgwLjczMiAyODguMzkgMjY4LjEwN0gyMTIuNTQ5QzIwNS45NTMgMjgwLjczMiAxOTIuNzE2IDI4OS4zNTMgMTc3LjQ1OSAyODkuMzUzQzE1NS42MTggMjg5LjM1MyAxMzcuOTEyIDI3MS42ODggMTM3LjkxMiAyNDkuODk3QzEzNy45MTIgMjI4LjEwNiAxNTUuNjE4IDIxMC40NCAxNzcuNDU5IDIxMC40NEMxOTIuNzE2IDIxMC40NCAyMDUuOTUzIDIxOS4wNjEgMjEyLjU0OSAyMzEuNjg2SDI4OC4zOUMyOTQuOTg1IDIxOS4wNjEgMzA4LjIyMyAyMTAuNDQgMzIzLjQ4IDIxMC40NFoiIGZpbGw9InVybCgjcGFpbnQwX2xpbmVhcl8zNV8yNjcpIi8+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MF9saW5lYXJfMzVfMjY3IiB4MT0iMjUxLjAwMiIgeTE9Ii0wLjAwMDI0NDE0MSIgeDI9IjI1MS4wMDIiIHkyPSI1MDAuODU2IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CjxzdG9wIHN0b3AtY29sb3I9IiM4OTQzREQiLz4KPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjQzZBM0YxIi8+CjwvbGluZWFyR3JhZGllbnQ+CjwvZGVmcz4KPC9zdmc+Cg==" zeebe:modelerTemplateVersion="1" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL">
+    <bpmn:sequenceFlow id="Flow_PrepareContract_To_NotifyApproval" sourceRef="ServiceTask_PrepareLoanContract" targetRef="ServiceTask_NotifyCustomerApproval" />
+    <bpmn:sequenceFlow id="Flow_NotifyApproval_To_EndApproved" sourceRef="ServiceTask_NotifyCustomerApproval" targetRef="EndEvent_Approved" />
+    <bpmn:sequenceFlow id="Flow_RegisterRejection_To_NotifyRejection" sourceRef="ServiceTask_RegisterLoanRejection" targetRef="ServiceTask_NotifyCustomerRejection" />
+    <bpmn:sequenceFlow id="Flow_NotifyRejection_To_EndRejected" sourceRef="ServiceTask_NotifyCustomerRejection" targetRef="EndEvent_Rejected" />
+    <serviceTask xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" id="precheck_service" name="Spyglass Decision" zeebe:modelerTemplate="spyglass-ai-decision-template" zeebe:modelerTemplateVersion="1" zeebe:modelerTemplateIcon="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAyIiBoZWlnaHQ9IjUwMSIgdmlld0JveD0iMCAwIDUwMiA1MDEiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0yNDIuNTA3IDMuNTEwNUMyNDcuMTk5IC0xLjE3MDIzIDI1NC44MDYgLTEuMTcwMTYgMjU5LjQ5NyAzLjUxMDVMNDk4LjQ4NSAyNDEuOTUzQzUwMy4xNzcgMjQ2LjYzNCA1MDMuMTc3IDI1NC4yMjMgNDk4LjQ4NSAyNTguOTA0TDI1OS40OTcgNDk3LjM0NUMyNTQuODA2IDUwMi4wMjYgMjQ3LjE5OSA1MDIuMDI2IDI0Mi41MDcgNDk3LjM0NUwzLjUxODY2IDI1OC45MDRDLTEuMTcyOTQgMjU0LjIyMyAtMS4xNzI4NCAyNDYuNjM0IDMuNTE4NjYgMjQxLjk1M0wyNDIuNTA3IDMuNTEwNVpNODAuMjAyMyAyNDkuMjIzTDI0OS43OTQgNDE4LjQyOEw0MTkuMzg3IDI0OS4yMjNMMjQ5Ljc5NCA4MC4wMTkzTDgwLjIwMjMgMjQ5LjIyM1pNMzIzLjQ4IDIxMC40NEMzNDUuMzIxIDIxMC40NCAzNjMuMDI2IDIyOC4xMDYgMzYzLjAyNiAyNDkuODk3QzM2My4wMjYgMjcxLjY4OCAzNDUuMzIxIDI4OS4zNTMgMzIzLjQ4IDI4OS4zNTNDMzA4LjIyMiAyODkuMzUzIDI5NC45ODUgMjgwLjczMiAyODguMzkgMjY4LjEwN0gyMTIuNTQ5QzIwNS45NTMgMjgwLjczMiAxOTIuNzE2IDI4OS4zNTMgMTc3LjQ1OSAyODkuMzUzQzE1NS42MTggMjg5LjM1MyAxMzcuOTEyIDI3MS42ODggMTM3LjkxMiAyNDkuODk3QzEzNy45MTIgMjI4LjEwNiAxNTUuNjE4IDIxMC40NCAxNzcuNDU5IDIxMC40NEMxOTIuNzE2IDIxMC40NCAyMDUuOTUzIDIxOS4wNjEgMjEyLjU0OSAyMzEuNjg2SDI4OC4zOUMyOTQuOTg1IDIxOS4wNjEgMzA4LjIyMyAyMTAuNDQgMzIzLjQ4IDIxMC40NFoiIGZpbGw9InVybCgjcGFpbnQwX2xpbmVhcl8zNV8yNjcpIi8+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MF9saW5lYXJfMzVfMjY3IiB4MT0iMjUxLjAwMiIgeTE9Ii0wLjAwMDI0NDE0MSIgeDI9IjI1MS4wMDIiIHkyPSI1MDAuODU2IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CjxzdG9wIHN0b3AtY29sb3I9IiM4OTQzREQiLz4KPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjQzZBM0YxIi8+CjwvbGluZWFyR3JhZGllbnQ+CjwvZGVmcz4KPC9zdmc+Cg==">
       <extensionElements>
-        <zeebe:taskDefinition retries="3" type="spyglass:ai-decision"/>
+        <zeebe:taskDefinition type="spyglass:ai-decision" retries="3" />
         <zeebe:ioMapping>
-          <zeebe:input source="http://spyglass-ai:8085" target="aiUrl"/>
-          <zeebe:input source="loan_review_policy_v1" target="policyId"/>
-          <zeebe:input source="0.75" target="threshold"/>
-          <zeebe:input source="Approve,Decline" target="allowedOutcomesCsv"/>
-          <zeebe:input source="loan_approval_demo" target="processId"/>
-          <zeebe:input source="Gateway_LoanApproved" target="gatewayId"/>
-          <zeebe:output source="=if spyglass.auto = true then spyglass.patch.decision else decision" target="decision"/>
-          <zeebe:output source="=if spyglass.auto = true then spyglass.patch.reviewComment else reviewComment" target="reviewComment"/>
-          <zeebe:output source="= spyglass.auto" target="spyglassAuto"/>
-          <zeebe:output source="= spyglass.outcome" target="spyglassOutcome"/>
-          <zeebe:output source="= spyglass.confidence" target="spyglassConfidence"/>
+          <zeebe:input source="http://spyglass-ai:8085" target="aiUrl" />
+          <zeebe:input source="loan_review_policy_v1" target="policyId" />
+          <zeebe:input source="0.75" target="threshold" />
+          <zeebe:input source="Approve,Decline" target="allowedOutcomesCsv" />
+          <zeebe:input source="loan_approval_demo" target="processId" />
+          <zeebe:input source="Gateway_LoanApproved" target="gatewayId" />
+          <zeebe:output source="=if spyglass.auto = true then spyglass.patch.decision else decision" target="decision" />
+          <zeebe:output source="=if spyglass.auto = true then spyglass.patch.reviewComment else reviewComment" target="reviewComment" />
+          <zeebe:output source="= spyglass.auto" target="spyglassAuto" />
+          <zeebe:output source="= spyglass.outcome" target="spyglassOutcome" />
+          <zeebe:output source="= spyglass.confidence" target="spyglassConfidence" />
         </zeebe:ioMapping>
         <zeebe:taskHeaders>
-          <zeebe:header key="resultVariable" value="spyglass"/>
-          <zeebe:header key="X-Feature" value="SpyglassV1"/>
+          <zeebe:header key="resultVariable" value="spyglass" />
+          <zeebe:header key="X-Feature" value="SpyglassV1" />
         </zeebe:taskHeaders>
         <zeebe:properties>
-          <zeebe:property name="spyglass" value="true"/>
-          <zeebe:property name="spyglass" value="true"/>
+          <zeebe:property name="spyglass" value="true" />
+          <zeebe:property name="spyglass" value="true" />
         </zeebe:properties>
       </extensionElements>
       <incoming>Flow_Submit_To_Review</incoming>
       <outgoing>flow_svc_gw</outgoing>
     </serviceTask>
-    <exclusiveGateway default="flow_fallback" id="gw_injected" name="Auto or Manual?" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL">
+    <exclusiveGateway xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" id="gw_injected" name="Auto or Manual?" default="flow_fallback">
       <extensionElements>
         <zeebe:properties>
-          <zeebe:property name="spyglass" value="true"/>
+          <zeebe:property name="spyglass" value="true" />
         </zeebe:properties>
       </extensionElements>
       <incoming>flow_svc_gw</incoming>
       <outgoing>flow_pass</outgoing>
       <outgoing>flow_fallback</outgoing>
     </exclusiveGateway>
-    <sequenceFlow id="flow_svc_gw" sourceRef="precheck_service" targetRef="gw_injected" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"/>
-    <sequenceFlow id="flow_pass" sourceRef="gw_injected" targetRef="Gateway_LoanApproved" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL">
-      <conditionExpression id="conditionExpression_e66d48b8-aea4-4a1d-8d22-9ec8a7a3cd6f">=spyglassAuto = true</conditionExpression>
+    <sequenceFlow xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" id="flow_svc_gw" sourceRef="precheck_service" targetRef="gw_injected" />
+    <sequenceFlow xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" id="flow_pass" sourceRef="gw_injected" targetRef="Gateway_LoanApproved">
+      <conditionExpression id="conditionExpression_9521feed-185c-496f-9aa8-5f3ac1b67469">=spyglassAuto = true</conditionExpression>
     </sequenceFlow>
-    <sequenceFlow id="flow_fallback" sourceRef="gw_injected" targetRef="UserTask_ReviewLoanApplication" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"/>
-      
+    <sequenceFlow xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" id="flow_fallback" sourceRef="gw_injected" targetRef="UserTask_ReviewLoanApplication" />
   </bpmn:process>
-    
   <bpmndi:BPMNDiagram id="BPMNDiagram_LoanApprovalDemo">
-        
-    <bpmndi:BPMNPlane bpmnElement="loan_approval_demo" id="BPMNPlane_LoanApprovalDemo">
-            
-      <bpmndi:BPMNShape bpmnElement="StartEvent_LoanSubmitted" id="Shape_StartEvent_LoanSubmitted">
-                
-        <dc:Bounds height="36" width="36" x="170" y="160"/>
-                
+    <bpmndi:BPMNPlane id="BPMNPlane_LoanApprovalDemo" bpmnElement="loan_approval_demo">
+      <bpmndi:BPMNShape id="Shape_StartEvent_LoanSubmitted" bpmnElement="StartEvent_LoanSubmitted">
+        <dc:Bounds x="170" y="160" width="36" height="36" />
         <bpmndi:BPMNLabel>
-                    
-          <dc:Bounds height="27" width="70" x="153" y="196"/>
-                  
+          <dc:Bounds x="153" y="196" width="70" height="27" />
         </bpmndi:BPMNLabel>
-              
       </bpmndi:BPMNShape>
-            
-      <bpmndi:BPMNShape bpmnElement="UserTask_SubmitLoanApplication" id="Shape_UserTask_SubmitLoanApplication">
-                
-        <dc:Bounds height="80" width="100" x="270" y="138"/>
-                
-        <bpmndi:BPMNLabel/>
-              
+      <bpmndi:BPMNShape id="Shape_UserTask_SubmitLoanApplication" bpmnElement="UserTask_SubmitLoanApplication">
+        <dc:Bounds x="270" y="138" width="100" height="80" />
+        <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
-            
-      <bpmndi:BPMNShape bpmnElement="Gateway_LoanApproved" id="Shape_Gateway_LoanApproved" isMarkerVisible="true">
-                
-        <dc:Bounds height="50" width="50" x="810.0" y="153.0"/>
-                
+      <bpmndi:BPMNShape id="Shape_UserTask_ReviewLoanApplication" bpmnElement="UserTask_ReviewLoanApplication">
+        <dc:Bounds x="660" y="218" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_LoanApproved" bpmnElement="Gateway_LoanApproved" isMarkerVisible="true">
+        <dc:Bounds x="810" y="153" width="50" height="50" />
         <bpmndi:BPMNLabel>
-                    
-          <dc:Bounds height="14" width="81" x="795.5" y="203.0"/>
-                  
+          <dc:Bounds x="795.5" y="203" width="81" height="14" />
         </bpmndi:BPMNLabel>
-              
       </bpmndi:BPMNShape>
-            
-      <bpmndi:BPMNShape bpmnElement="ServiceTask_PrepareLoanContract" id="Shape_ServiceTask_PrepareLoanContract">
-                
-        <dc:Bounds height="80" width="100" x="890.0" y="70.0"/>
-              
+      <bpmndi:BPMNShape id="Shape_ServiceTask_PrepareLoanContract" bpmnElement="ServiceTask_PrepareLoanContract">
+        <dc:Bounds x="890" y="70" width="100" height="80" />
       </bpmndi:BPMNShape>
-            
-      <bpmndi:BPMNShape bpmnElement="ServiceTask_NotifyCustomerApproval" id="Shape_ServiceTask_NotifyCustomerApproval">
-                
-        <dc:Bounds height="80" width="100" x="1040.0" y="70.0"/>
-              
+      <bpmndi:BPMNShape id="Shape_ServiceTask_NotifyCustomerApproval" bpmnElement="ServiceTask_NotifyCustomerApproval">
+        <dc:Bounds x="1040" y="70" width="100" height="80" />
       </bpmndi:BPMNShape>
-            
-      <bpmndi:BPMNShape bpmnElement="EndEvent_Approved" id="Shape_EndEvent_Approved">
-                
-        <dc:Bounds height="36" width="36" x="1192.0" y="92.0"/>
-                
+      <bpmndi:BPMNShape id="Shape_EndEvent_Approved" bpmnElement="EndEvent_Approved">
+        <dc:Bounds x="1192" y="92" width="36" height="36" />
         <bpmndi:BPMNLabel>
-                    
-          <dc:Bounds height="14" width="75" x="1172.0" y="133.0"/>
-                  
+          <dc:Bounds x="1172" y="133" width="75" height="14" />
         </bpmndi:BPMNLabel>
-              
       </bpmndi:BPMNShape>
-            
-      <bpmndi:BPMNShape bpmnElement="UserTask_ReviewLoanApplication" id="Shape_UserTask_ReviewLoanApplication">
-                
-        <dc:Bounds height="80" width="100" x="660.0" y="218.0"/>
-              
+      <bpmndi:BPMNShape id="Shape_ServiceTask_RegisterLoanRejection" bpmnElement="ServiceTask_RegisterLoanRejection">
+        <dc:Bounds x="890" y="200" width="100" height="80" />
       </bpmndi:BPMNShape>
-            
-      <bpmndi:BPMNShape bpmnElement="ServiceTask_RegisterLoanRejection" id="Shape_ServiceTask_RegisterLoanRejection">
-                
-        <dc:Bounds height="80" width="100" x="890.0" y="200.0"/>
-              
+      <bpmndi:BPMNShape id="Shape_ServiceTask_NotifyCustomerRejection" bpmnElement="ServiceTask_NotifyCustomerRejection">
+        <dc:Bounds x="1040" y="200" width="100" height="80" />
       </bpmndi:BPMNShape>
-            
-      <bpmndi:BPMNShape bpmnElement="ServiceTask_NotifyCustomerRejection" id="Shape_ServiceTask_NotifyCustomerRejection">
-                
-        <dc:Bounds height="80" width="100" x="1040.0" y="200.0"/>
-              
-      </bpmndi:BPMNShape>
-            
-      <bpmndi:BPMNShape bpmnElement="EndEvent_Rejected" id="Shape_EndEvent_Rejected">
-                
-        <dc:Bounds height="36" width="36" x="1192.0" y="222.0"/>
-                
+      <bpmndi:BPMNShape id="Shape_EndEvent_Rejected" bpmnElement="EndEvent_Rejected">
+        <dc:Bounds x="1192" y="222" width="36" height="36" />
         <bpmndi:BPMNLabel>
-                    
-          <dc:Bounds height="14" width="72" x="1174.0" y="263.0"/>
-                  
+          <dc:Bounds x="1174" y="263" width="72" height="14" />
         </bpmndi:BPMNLabel>
-              
       </bpmndi:BPMNShape>
-            
-      <bpmndi:BPMNEdge bpmnElement="Flow_Start_To_Submit" id="Edge_Flow_Start_To_Submit">
-                
-        <di:waypoint x="206" y="178"/>
-                
-        <di:waypoint x="270" y="178"/>
-              
-      </bpmndi:BPMNEdge>
-            
-      <bpmndi:BPMNEdge bpmnElement="Flow_Submit_To_Review" id="Edge_Flow_Submit_To_Review">
-        <di:waypoint x="370.0" y="178.0"/>
-        <di:waypoint x="410.0" y="178.0"/>
-                
-        
-      
-      </bpmndi:BPMNEdge>
-            
-      <bpmndi:BPMNEdge bpmnElement="Flow_Review_To_Gateway" id="Edge_Flow_Review_To_Gateway">
-        <di:waypoint x="760.0" y="258.0"/>
-        <di:waypoint x="835.0" y="258.0"/>
-        <di:waypoint x="835.0" y="233.0"/>
-        <di:waypoint x="835.0" y="203.0"/>
-                
-        
-      
-      </bpmndi:BPMNEdge>
-            
-      <bpmndi:BPMNEdge bpmnElement="Flow_Gateway_To_PrepareContract" id="Edge_Flow_Gateway_To_PrepareContract">
-                
-        <di:waypoint x="835.0" y="153"/>
-                
-        <di:waypoint x="835.0" y="110"/>
-                
-        <di:waypoint x="890.0" y="110"/>
-              
-      </bpmndi:BPMNEdge>
-            
-      <bpmndi:BPMNEdge bpmnElement="Flow_Gateway_To_RegisterRejection" id="Edge_Flow_Gateway_To_RegisterRejection">
-                
-        <di:waypoint x="835.0" y="203"/>
-                
-        <di:waypoint x="835.0" y="240"/>
-                
-        <di:waypoint x="890.0" y="240"/>
-              
-      </bpmndi:BPMNEdge>
-            
-      <bpmndi:BPMNEdge bpmnElement="Flow_PrepareContract_To_NotifyApproval" id="Edge_Flow_PrepareContract_To_NotifyApproval">
-                
-        <di:waypoint x="990.0" y="110"/>
-                
-        <di:waypoint x="1040.0" y="110"/>
-              
-      </bpmndi:BPMNEdge>
-            
-      <bpmndi:BPMNEdge bpmnElement="Flow_NotifyApproval_To_EndApproved" id="Edge_Flow_NotifyApproval_To_EndApproved">
-                
-        <di:waypoint x="1140.0" y="110"/>
-                
-        <di:waypoint x="1192.0" y="110"/>
-              
-      </bpmndi:BPMNEdge>
-            
-      <bpmndi:BPMNEdge bpmnElement="Flow_RegisterRejection_To_NotifyRejection" id="Edge_Flow_RegisterRejection_To_NotifyRejection">
-                
-        <di:waypoint x="990.0" y="240"/>
-                
-        <di:waypoint x="1040.0" y="240"/>
-              
-      </bpmndi:BPMNEdge>
-            
-      <bpmndi:BPMNEdge bpmnElement="Flow_NotifyRejection_To_EndRejected" id="Edge_Flow_NotifyRejection_To_EndRejected">
-                
-        <di:waypoint x="1140.0" y="240"/>
-                
-        <di:waypoint x="1192.0" y="240"/>
-              
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNShape bpmnElement="precheck_service" id="BPMNShape_39d150ae-67c6-430d-85b6-65f6bd9f9a4d">
-        <dc:Bounds height="80.0" width="100.0" x="410.0" y="138.0"/>
+      <bpmndi:BPMNShape id="BPMNShape_6b6f312d-d564-4adf-90eb-c0122bf5c0a7" bpmnElement="precheck_service">
+        <dc:Bounds x="410" y="138" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape bpmnElement="gw_injected" id="BPMNShape_f23af0bb-4fbd-4f48-9d33-400e7e3d383d">
-        <dc:Bounds height="50.0" width="50.0" x="550.0" y="153.0"/>
+      <bpmndi:BPMNShape id="BPMNShape_8e8265bc-d8d7-4199-a67c-87048a74a5d3" bpmnElement="gw_injected" isMarkerVisible="true">
+        <dc:Bounds x="550" y="153" width="50" height="50" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge bpmnElement="flow_svc_gw" id="BPMNEdge_66411fdf-b95d-45b8-ab98-dc312454703e">
-        <di:waypoint x="510.0" y="178.0"/>
-        <di:waypoint x="550.0" y="178.0"/>
+      <bpmndi:BPMNEdge id="Edge_Flow_Start_To_Submit" bpmnElement="Flow_Start_To_Submit">
+        <di:waypoint x="206" y="178" />
+        <di:waypoint x="270" y="178" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge bpmnElement="flow_pass" id="BPMNEdge_c293d6f5-340a-4e86-9fdb-c64e460c751b">
-        <di:waypoint x="600.0" y="178.0"/>
-        <di:waypoint x="810.0" y="178.0"/>
+      <bpmndi:BPMNEdge id="Edge_Flow_Submit_To_Review" bpmnElement="Flow_Submit_To_Review">
+        <di:waypoint x="370" y="178" />
+        <di:waypoint x="410" y="178" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge bpmnElement="flow_fallback" id="BPMNEdge_1d6b55a7-e29f-4480-99b8-e97155e003a5">
-        <di:waypoint x="575.0" y="203.0"/>
-        <di:waypoint x="575.0" y="258.0"/>
-        <di:waypoint x="630.0" y="258.0"/>
-        <di:waypoint x="660.0" y="258.0"/>
+      <bpmndi:BPMNEdge id="Edge_Flow_Review_To_Gateway" bpmnElement="Flow_Review_To_Gateway">
+        <di:waypoint x="760" y="258" />
+        <di:waypoint x="835" y="258" />
+        <di:waypoint x="835" y="233" />
+        <di:waypoint x="835" y="203" />
       </bpmndi:BPMNEdge>
-          
+      <bpmndi:BPMNEdge id="Edge_Flow_Gateway_To_PrepareContract" bpmnElement="Flow_Gateway_To_PrepareContract">
+        <di:waypoint x="835" y="153" />
+        <di:waypoint x="835" y="110" />
+        <di:waypoint x="890" y="110" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Gateway_To_RegisterRejection" bpmnElement="Flow_Gateway_To_RegisterRejection">
+        <di:waypoint x="835" y="203" />
+        <di:waypoint x="835" y="240" />
+        <di:waypoint x="890" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_PrepareContract_To_NotifyApproval" bpmnElement="Flow_PrepareContract_To_NotifyApproval">
+        <di:waypoint x="990" y="110" />
+        <di:waypoint x="1040" y="110" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_NotifyApproval_To_EndApproved" bpmnElement="Flow_NotifyApproval_To_EndApproved">
+        <di:waypoint x="1140" y="110" />
+        <di:waypoint x="1192" y="110" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_RegisterRejection_To_NotifyRejection" bpmnElement="Flow_RegisterRejection_To_NotifyRejection">
+        <di:waypoint x="990" y="240" />
+        <di:waypoint x="1040" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_NotifyRejection_To_EndRejected" bpmnElement="Flow_NotifyRejection_To_EndRejected">
+        <di:waypoint x="1140" y="240" />
+        <di:waypoint x="1192" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_676db079-de69-411b-97e8-ce0526c90702" bpmnElement="flow_svc_gw">
+        <di:waypoint x="510" y="178" />
+        <di:waypoint x="550" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_4f423202-e58f-44a7-9b9e-e4c91f3ab462" bpmnElement="flow_pass">
+        <di:waypoint x="600" y="178" />
+        <di:waypoint x="810" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_42d449bb-3fa3-4ab2-bf1f-a30a89bf3b44" bpmnElement="flow_fallback">
+        <di:waypoint x="575" y="203" />
+        <di:waypoint x="575" y="258" />
+        <di:waypoint x="630" y="258" />
+        <di:waypoint x="660" y="258" />
+      </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
-      
   </bpmndi:BPMNDiagram>
-  
 </bpmn:definitions>
-
