@@ -470,21 +470,52 @@ public class RewriteService {
         ioMapping.addChildElement(zeebeInput(model, "processId", process.getId()));
         ioMapping.addChildElement(zeebeInput(model, "gatewayId", gatewayAfterManual.getId()));
 
-        // Safe mode: apply the patch to root variables only when auto=true.
-        if (contextSpec.patchKeys() != null) {
+        String applyMode = contextSpec.applyMode();
+
+        // Patch propagation depends on applyMode:
+        // - never: do not write patch values to root variables
+        // - onlyIfAutoTrue: write patch only on automatic path
+        // - always: write patch whenever a patch value exists (supports pre-fill mode)
+        if (contextSpec.patchKeys() != null && !"never".equals(applyMode)) {
             for (String key : contextSpec.patchKeys()) {
                 if (key == null || key.isBlank()) {
                     continue;
                 }
 
-                String feel =
-                        "=if spyglass.auto = true " +
-                                "then spyglass.patch." + key +
-                                " else " + key;
+                String feel;
+
+                if ("always".equals(applyMode)) {
+                    feel =
+                            "=if spyglass.patch." + key + " != null and spyglass.patch." + key + " != \"\" " +
+                                    "then spyglass.patch." + key +
+                                    " else " + key;
+                } else {
+                    // default / onlyIfAutoTrue
+                    feel =
+                            "=if spyglass.auto = true " +
+                                    "then spyglass.patch." + key +
+                                    " else " + key;
+                }
 
                 ioMapping.addChildElement(zeebeOutput(model, feel, key));
             }
         }
+
+//        // Safe mode: apply the patch to root variables only when auto=true.
+//        if (contextSpec.patchKeys() != null) {
+//            for (String key : contextSpec.patchKeys()) {
+//                if (key == null || key.isBlank()) {
+//                    continue;
+//                }
+//
+//                String feel =
+//                        "=if spyglass.auto = true " +
+//                                "then spyglass.patch." + key +
+//                                " else " + key;
+//
+//                ioMapping.addChildElement(zeebeOutput(model, feel, key));
+//            }
+//        }
 
         ZeebeTaskHeaders taskHeaders = null;
         if (props.getIo().isAddHeaders() || props.getConnector().isUseResultVariableHeader()) {
