@@ -5,7 +5,6 @@ public record DecisionInput(
         String processId,
         String gatewayId,
         String allowedOutcomesCsv,
-        String aiUrl,
         String policyId,
         Double threshold
 ) {}

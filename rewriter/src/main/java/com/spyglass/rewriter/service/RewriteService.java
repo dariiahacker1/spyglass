@@ -48,8 +48,8 @@ public class RewriteService {
     private static final String MODELER_NS = "http://camunda.org/schema/modeler/1.0";
 
     private final RewriterProps props;
-    private final PolicyQueryService policyQueryService;
-    private final ProcessPersistenceService processPersistenceService;
+    private final PolicyService policyService;
+    private final ProcessService processPersistenceService;
 
     public RewritePreviewResponse rewritePreview(
             String processKey,
@@ -174,7 +174,7 @@ public class RewriteService {
             // Ensure there is a gateway immediately after the manual task.
             ExclusiveGateway gatewayAfterManual = ensureGatewayRightAfterManual(model, process, manualTask);
 
-            RewritePolicySpec contextSpec = policyQueryService.getRewritePolicySpec(policyId);
+            RewritePolicySpec contextSpec = policyService.getRewritePolicySpec(policyId);
 
             if (!process.getId().equals(contextSpec.processId())) {
                 throw new IllegalArgumentException(
@@ -453,7 +453,6 @@ public class RewriteService {
 
         ZeebeIoMapping ioMapping = model.newInstance(ZeebeIoMapping.class);
 
-        ioMapping.addChildElement(zeebeInput(model, "aiUrl", props.getSpyglassDefaults().getAiUrl()));
         ioMapping.addChildElement(zeebeInput(model, "policyId", policyId));
 
         if (contextSpec.threshold() != null) {
@@ -540,8 +539,6 @@ public class RewriteService {
         if (taskHeaders != null) {
             extensionElements.addChildElement(taskHeaders);
         }
-
-        addZeebeProperty(model, serviceTask, "spyglass", "true");
 
         ioMapping.addChildElement(zeebeOutput(model, "= spyglass.auto", "spyglassAuto"));
         ioMapping.addChildElement(zeebeOutput(model, "= spyglass.outcome", "spyglassOutcome"));
@@ -785,6 +782,11 @@ public class RewriteService {
             bounds.setHeight(height);
 
             shape.setBounds(bounds);
+
+            if (element instanceof ExclusiveGateway) {
+                shape.setMarkerVisible(true);
+            }
+
             plane.addChildElement(shape);
             return shape;
         }
@@ -799,6 +801,10 @@ public class RewriteService {
         bounds.setY(y);
         bounds.setWidth(width);
         bounds.setHeight(height);
+
+        if (element instanceof ExclusiveGateway) {
+            shape.setMarkerVisible(true);
+        }
 
         return shape;
     }

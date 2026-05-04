@@ -19,7 +19,7 @@ services:
       - "6333:6333"
     restart: unless-stopped
 
-#  ollama:
+  #  ollama:
   ##    profiles: ["ollama"]
   ##    image: ollama/ollama:latest
   ##    container_name: ollama
@@ -141,6 +141,17 @@ services:
       - "8091:8080"
     environment:
       SPRING_PROFILES_ACTIVE: docker
+
+      SPYGLASS_AI_BASE_URL: http://spyglass-ai:8085
+
+      ZEEBE_ADDRESS: http://host.docker.internal:26500
+      CAMUNDA_REST_ADDRESS: http://host.docker.internal:8088
+
+      CAMUNDA_AUTH_METHOD: oidc
+      ZEEBE_CLIENT_ID: orchestration
+      ZEEBE_CLIENT_SECRET: secret
+      ZEEBE_ACCESS_TOKEN_URL: http://host.docker.internal:18080/auth/realms/camunda-platform/protocol/openid-connect/token
+      ZEEBE_TOKEN_AUDIENCE: orchestration-api
     depends_on:
       - spyglass-ai
     restart: unless-stopped
@@ -156,6 +167,7 @@ services:
       - "5173:5173"
     environment:
       CHOKIDAR_USEPOLLING: "true"
+      REWRITER_API_URL: http://spyglass-rewriter:8090
     volumes:
       - ./dashboard:/app
       - /app/node_modules

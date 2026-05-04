@@ -6,8 +6,8 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 @SpringBootApplication
 @ConfigurationPropertiesScan
-public class RewriterApplication {
+public class ProcessApplication {
 	public static void main(String[] args) {
-		SpringApplication.run(RewriterApplication.class, args);
+		SpringApplication.run(ProcessApplication.class, args);
 	}
 }

@@ -2,11 +2,37 @@ import json
 import os
 import re
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Literal
 
 import requests
 from openai import OpenAI
 
+
+def _build_field_schema(rules: Dict[str, Any], nullable: bool) -> Dict[str, Any]:
+    field_type = rules.get("type")
+    if field_type not in {"string", "number", "boolean"}:
+        raise RuntimeError(f"Unsupported patch field type: {field_type}")
+
+    schema: Dict[str, Any] = {
+        "type": [field_type, "null"] if nullable else field_type
+    }
+
+    if "enum" in rules:
+        enum_values = list(rules["enum"])
+        if nullable:
+            enum_values = enum_values + [None]
+        schema["enum"] = enum_values
+
+    if field_type == "string" and "maxLen" in rules:
+        schema["maxLength"] = int(rules["maxLen"])
+
+    if field_type == "number":
+        if "min" in rules:
+            schema["minimum"] = rules["min"]
+        if "max" in rules:
+            schema["maximum"] = rules["max"]
+
+    return schema
 
 def _extract_json(text: str) -> str:
     t = (text or "").strip()
@@ -73,10 +99,9 @@ def _normalize_llm_obj(obj: Dict[str, Any]) -> Dict[str, Any]:
 
     return normalized
 
-
-def build_patch_schema_from_policy(policy: dict) -> Dict[str, Any]:
+def build_patch_schema_generic(policy: dict) -> Dict[str, Any]:
     policy_patch_schema = policy.get("patch", {}).get("schema", {}) or {}
-    required_keys = set(policy.get("patch", {}).get("requiredKeys", []) or [])
+    business_required_keys = set(policy.get("patch", {}).get("requiredKeys", []) or [])
 
     patch_properties: Dict[str, Any] = {}
     required_fields = []
@@ -86,30 +111,10 @@ def build_patch_schema_from_policy(policy: dict) -> Dict[str, Any]:
         if field_type not in {"string", "number", "boolean"}:
             continue
 
-        is_required = key in required_keys
+        patch_properties[key] = _build_field_schema(rules, nullable=False)
 
-        if is_required:
-            schema: Dict[str, Any] = {"type": field_type}
+        if key in business_required_keys:
             required_fields.append(key)
-        else:
-            schema = {"type": [field_type, "null"]}
-
-        if "enum" in rules:
-            enum_values = list(rules["enum"])
-            if not is_required:
-                enum_values = enum_values + [None]
-            schema["enum"] = enum_values
-
-        if field_type == "string" and "maxLen" in rules:
-            schema["maxLength"] = int(rules["maxLen"])
-
-        if field_type == "number":
-            if "min" in rules:
-                schema["minimum"] = rules["min"]
-            if "max" in rules:
-                schema["maximum"] = rules["max"]
-
-        patch_properties[key] = schema
 
     return {
         "type": "object",
@@ -118,8 +123,37 @@ def build_patch_schema_from_policy(policy: dict) -> Dict[str, Any]:
         "required": required_fields,
     }
 
+def build_patch_schema_openai_strict(policy: dict) -> Dict[str, Any]:
+    policy_patch_schema = policy.get("patch", {}).get("schema", {}) or {}
+    business_required_keys = set(policy.get("patch", {}).get("requiredKeys", []) or [])
 
-def build_json_schema(policy: dict) -> Dict[str, Any]:
+    patch_properties: Dict[str, Any] = {}
+    required_fields = []
+
+    for key, rules in policy_patch_schema.items():
+        field_type = rules.get("type")
+        if field_type not in {"string", "number", "boolean"}:
+            continue
+
+        nullable = key not in business_required_keys
+        patch_properties[key] = _build_field_schema(rules, nullable=nullable)
+
+        # Для OpenAI strict transport schema все properties должны быть required
+        required_fields.append(key)
+
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": patch_properties,
+        "required": required_fields,
+    }
+
+def build_json_schema(policy: dict, dialect: Literal["generic", "openai_strict"] = "generic") -> Dict[str, Any]:
+    if dialect == "openai_strict":
+        patch_schema = build_patch_schema_openai_strict(policy)
+    else:
+        patch_schema = build_patch_schema_generic(policy)
+
     return {
         "type": "object",
         "required": ["outcome", "confidence", "reason", "patch", "evidence"],
@@ -128,7 +162,7 @@ def build_json_schema(policy: dict) -> Dict[str, Any]:
             "outcome": {"type": "string"},
             "confidence": {"type": "number"},
             "reason": {"type": "string"},
-            "patch": build_patch_schema_from_policy(policy),
+            "patch": patch_schema,
             "evidence": {
                 "type": "array",
                 "items": {"type": "string"},
@@ -152,7 +186,7 @@ class OpenAIProvider(BaseLLMProvider):
         self.model = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
 
     def generate(self, policy: dict, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
-        schema = build_json_schema(policy)
+        schema = build_json_schema(policy, dialect="openai_strict")
 
         response = self.client.responses.create(
             model=self.model,
@@ -195,7 +229,7 @@ class OpenAICompatibleProvider(BaseLLMProvider):
         self.max_tokens = int(os.getenv("LLM_NUM_PREDICT", "160"))
 
     def generate(self, policy: dict, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
-        schema = build_json_schema(policy)
+        schema = build_json_schema(policy, dialect="generic")
 
         completion = self.client.chat.completions.create(
             model=self.model,
@@ -239,7 +273,7 @@ class OllamaProvider(BaseLLMProvider):
         self.session = requests.Session()
 
     def generate(self, policy: dict, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
-        schema = build_json_schema(policy)
+        schema = build_json_schema(policy, dialect="generic")
 
         payload = {
             "model": self.model,
@@ -267,41 +301,3 @@ class OllamaProvider(BaseLLMProvider):
 
         return _normalize_llm_obj(_parse_json_text(text))
 
-# class OllamaProvider(BaseLLMProvider):
-#     def __init__(self) -> None:
-#         self.endpoint = os.getenv("OLLAMA_ENDPOINT", "http://ollama:11434/api/chat")
-#         self.model = os.getenv("OLLAMA_MODEL", "phi4-mini")
-#         self.timeout = float(os.getenv("LLM_TIMEOUT_SEC", "60"))
-#         self.temperature = float(os.getenv("LLM_TEMPERATURE", "0.0"))
-#         self.num_ctx = int(os.getenv("LLM_NUM_CTX", "1024"))
-#         self.num_predict = int(os.getenv("LLM_NUM_PREDICT", "160"))
-#         self.stream = os.getenv("LLM_STREAM", "false").lower() == "true"
-#         self.session = requests.Session()
-#
-#     def generate(self, policy: dict, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
-#         schema = build_json_schema(policy)
-#
-#         payload = {
-#             "model": self.model,
-#             "stream": self.stream,
-#             "format": schema,
-#             "options": {
-#                 "temperature": self.temperature,
-#                 "num_predict": self.num_predict,
-#                 "num_ctx": self.num_ctx,
-#             },
-#             "messages": [
-#                 {"role": "system", "content": system_prompt},
-#                 {"role": "user", "content": user_prompt},
-#             ],
-#         }
-#
-#         resp = self.session.post(self.endpoint, json=payload, timeout=self.timeout)
-#         resp.raise_for_status()
-#         data = resp.json()
-#
-#         text = ((data.get("message") or {}).get("content") or "").strip()
-#         if not text:
-#             raise RuntimeError(f"Ollama response missing message.content: {data}")
-#
-#         return _normalize_llm_obj(_parse_json_text(text))

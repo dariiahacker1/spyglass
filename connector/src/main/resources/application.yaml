@@ -1,3 +1,7 @@
+spyglass:
+  ai:
+    base-url: ${SPYGLASS_AI_BASE_URL:http://localhost:8085}
+
 server:
   port: 8080
 
@@ -14,8 +18,15 @@ camunda:
 
   client:
     mode: self-managed
-    grpc-address: http://localhost:26500
-    rest-address: http://localhost:8088
+    enabled: true
+    grpc-address: ${ZEEBE_ADDRESS:http://127.0.0.1:26500}
+    rest-address: ${CAMUNDA_REST_ADDRESS:http://127.0.0.1:8088}
+    auth:
+      method: ${CAMUNDA_AUTH_METHOD:oidc}
+      client-id: ${ZEEBE_CLIENT_ID:orchestration}
+      client-secret: ${ZEEBE_CLIENT_SECRET:secret}
+      token-url: ${ZEEBE_ACCESS_TOKEN_URL:http://localhost:18080/auth/realms/camunda-platform/protocol/openid-connect/token}
+      audience: ${ZEEBE_TOKEN_AUDIENCE:orchestration-api}
 
 ---
 spring:
@@ -23,19 +34,6 @@ spring:
     activate:
       on-profile: docker
 
-server:
-  port: 8080
-
-camunda:
-  connector:
-    polling:
-      interval: 1000
-
-  client:
-    mode: self-managed
-    grpc-address: http://host.docker.internal:26500
-    rest-address: http://host.docker.internal:8088
-    auth:
-      method: basic
-      username: demo
-      password: demo
+spyglass:
+  ai:
+    base-url: ${SPYGLASS_AI_BASE_URL:http://spyglass-ai:8085}

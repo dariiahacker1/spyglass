@@ -18,7 +18,6 @@ from .services.history_store import write_episode
 
 app = FastAPI(title="Spyglass AI Decision Engine")
 
-
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -34,6 +33,16 @@ def get_policy_context_spec(policy_id: str):
     spec = build_context_spec(policy)
     return PolicyContextSpecResp(**spec)
 
+
+def build_manual_fallback_result(reason: str) -> dict:
+    return {
+        "auto": False,
+        "outcome": None,
+        "confidence": 0.0,
+        "reason": reason,
+        "evidence": [],
+        "patch": {},
+    }
 
 @app.post("/v1/decision", response_model=DecisionResp)
 def decision(req: DecisionReq):
@@ -79,13 +88,20 @@ def decision(req: DecisionReq):
 
     try:
         result = run_decision(policy, req_meta)
-        write_episode(policy, req_meta, safe_variables, result)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Decision engine failed: {e}")
+        result = build_manual_fallback_result(
+            f"Decision engine failed; falling back to manual review. {str(e)}"
+        )
+
+    try:
+        write_episode(policy, req_meta, safe_variables, result)
+    except Exception:
+        # History persistence must never break the runtime decision path
+        pass
 
     return DecisionResp(
         auto=bool(result["auto"]),
-        outcome=str(result["outcome"]),
+        outcome=result.get("outcome"),
         confidence=float(result["confidence"]),
         reason=str(result["reason"]),
         evidence=result.get("evidence", []) or [],

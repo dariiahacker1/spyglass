@@ -6,9 +6,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Service
 @RequiredArgsConstructor
-public class ProcessPersistenceService {
+public class ProcessService {
 
     private final ProcessRepository processRepository;
 
@@ -34,6 +36,10 @@ public class ProcessPersistenceService {
         }
 
         return processRepository.save(entity);
+    }
+
+    public List<ProcessEntity> getAllProcesses() {
+        return processRepository.findAllByOrderByCreatedAtDesc();
     }
 
     @Transactional(readOnly = true)

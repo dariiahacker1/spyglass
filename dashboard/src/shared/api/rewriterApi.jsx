@@ -95,3 +95,14 @@ export async function rewriteProcess(processKey) {
 
   return response.json();
 }
+
+export async function getProcesses() {
+  const response = await fetch('/api/v1/processes');
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(text || `Failed to fetch processes: ${response.status}`);
+  }
+
+  return response.json();
+}

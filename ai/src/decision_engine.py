@@ -32,6 +32,11 @@ def merge_threshold(policy: dict, override: Optional[float]) -> float:
     return float(override)
 
 
+def is_auto_execution_enabled(policy: dict) -> bool:
+    decision = policy.get("decision") or {}
+    return bool(decision.get("autoExecution", True))
+
+
 def sanitize_variables(policy: dict, raw: Dict[str, Any]) -> Dict[str, Any]:
     context = policy.get("context") or {}
     whitelist = set(context.get("variableWhitelist") or [])
@@ -253,35 +258,27 @@ def validate_and_filter_patch(policy: dict, patch: Dict[str, Any]) -> Dict[str, 
 
 
 def repair_or_manual_fallback(result: dict, allowed_outcomes: List[str]) -> dict:
-    patch = result.get("patch") or {}
     outcome = result.get("outcome")
 
-    if (not outcome or not isinstance(outcome, str) or not outcome.strip()) and isinstance(patch, dict):
-        patch_decision = patch.get("decision")
-        if isinstance(patch_decision, str) and patch_decision in allowed_outcomes:
-            result["outcome"] = patch_decision
+    if isinstance(outcome, str):
+        outcome = outcome.strip()
+    else:
+        outcome = None
 
-    outcome = result.get("outcome")
-    if (not outcome or not isinstance(outcome, str) or not outcome.strip()) and isinstance(patch, dict):
-        status = patch.get("status")
-        if status == "APPROVED" and "Approve" in allowed_outcomes:
-            result["outcome"] = "Approve"
-        elif status == "DECLINED" and "Decline" in allowed_outcomes:
-            result["outcome"] = "Decline"
+    if outcome in allowed_outcomes:
+        result["outcome"] = outcome
+        return result
 
-    outcome = result.get("outcome")
-    if not outcome or not isinstance(outcome, str) or outcome not in allowed_outcomes:
-        fallback_outcome = "Decline" if "Decline" in allowed_outcomes else allowed_outcomes[0]
-
-        result["auto"] = False
-        result["outcome"] = fallback_outcome
-        result["confidence"] = 0.0
-        result["patch"] = {}
-
-        original_reason = result.get("reason") or ""
-        result["reason"] = (
-            f"LLM could not produce a valid decision. Falling back to manual path. {original_reason}".strip()
-        )
+    original_reason = result.get("reason") or ""
+    result["auto"] = False
+    result["outcome"] = None
+    result["confidence"] = 0.0
+    result["patch"] = {}
+    result["reason"] = (
+        "LLM could not produce a valid decision outcome. "
+        "Falling back to manual path. "
+        f"{original_reason}"
+    ).strip()
 
     return result
 
@@ -291,10 +288,14 @@ def enforce_required_patch_keys(policy: dict, result: dict) -> dict:
     apply_mode = patch_cfg.get("applyMode")
     required_keys = patch_cfg.get("requiredKeys") or []
 
-    if apply_mode == "never":
+    if apply_mode == "never" or not required_keys:
         return result
 
-    if not result.get("auto"):
+    should_enforce = apply_mode == "always" or (
+            apply_mode == "onlyIfAutoTrue" and result.get("auto")
+    )
+
+    if not should_enforce:
         return result
 
     patch = result.get("patch") or {}
@@ -309,12 +310,15 @@ def enforce_required_patch_keys(policy: dict, result: dict) -> dict:
 
     if missing:
         original_reason = result.get("reason") or ""
-        result["auto"] = False
         result["patch"] = {}
         result["reason"] = (
-            f"Model returned incomplete patch for auto-apply. Missing required patch keys: {missing}. "
-            f"Falling back to manual path. {original_reason}"
+            f"Model returned incomplete patch for applyMode={apply_mode}. "
+            f"Missing required patch keys: {missing}. "
+            f"{original_reason}"
         ).strip()
+
+        if apply_mode == "onlyIfAutoTrue":
+            result["auto"] = False
 
     return result
 
@@ -363,7 +367,8 @@ def run_decision(policy: dict, req_meta: Dict[str, Any]) -> dict:
     model_evidence = normalize_model_evidence(llm_result.get("evidence", []) or [])
 
     threshold = float(req_meta["threshold"])
-    auto = confidence >= threshold
+    auto_execution_enabled = is_auto_execution_enabled(policy)
+    auto = auto_execution_enabled and confidence >= threshold
 
     result = {
         "auto": auto,

@@ -13,6 +13,13 @@ def _stable_hash(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()[:32]
 
 
+def _required_int(config: Dict[str, Any], field: str) -> int:
+    value = config.get(field)
+    if value is None:
+        raise RuntimeError(f"history.{field} is required when history retrieval is enabled")
+    return int(value)
+
+
 def build_history_context(policy: dict, safe_variables: Dict[str, Any]) -> Dict[str, Any]:
     history_cfg = policy.get("history") or {}
     fields = history_cfg.get("storeContextFields") or []
@@ -108,7 +115,7 @@ def retrieve_similar_episodes(
     if not vectors:
         return []
 
-    top_k = int(history_cfg.get("topK") or 5)
+    top_k = _required_int(history_cfg, "topK")
     hits = search_cases(
         vector=vectors[0],
         process_id=req_meta["processId"],
@@ -149,7 +156,7 @@ def format_history_for_prompt(policy: dict, episodes: List[Dict[str, Any]]) -> s
         return "No similar historical cases found."
 
     history_cfg = policy.get("history") or {}
-    max_prompt_cases = int(history_cfg.get("maxPromptCases") or 3)
+    max_prompt_cases = _required_int(history_cfg, "maxPromptCases")
 
     lines: List[str] = []
     for idx, ep in enumerate(episodes[:max_prompt_cases], start=1):

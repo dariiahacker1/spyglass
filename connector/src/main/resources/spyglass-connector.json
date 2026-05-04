@@ -11,10 +11,6 @@
   "properties": [
     { "type": "Hidden", "binding": { "type": "zeebe:taskDefinition:type" }, "value": "spyglass:ai-decision" },
 
-    { "label": "RAG URL", "type": "String",
-      "binding": { "type": "zeebe:input", "name": "aiUrl" }, "value": "http://rag:8085",
-      "constraints": { "notEmpty": true } },
-
     {
       "label": "Threshold (0..1)",
       "type": "Number",

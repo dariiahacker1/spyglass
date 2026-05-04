@@ -1,5 +1,6 @@
 package com.spyglass.connector;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.spyglass.connector.model.DecisionInput;
 import com.spyglass.connector.model.DecisionOutput;
@@ -17,6 +18,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.time.Duration;
@@ -33,7 +36,6 @@ import java.util.Set;
         name = "Spyglass AI Decision",
         type = "spyglass:ai-decision",
         inputVariables = {
-                "aiUrl",
                 "policyId",
                 "processId",
                 "gatewayId",
@@ -48,8 +50,29 @@ public class SpyglassConnector implements OutboundConnectorFunction {
     private final WebClient.Builder webClientBuilder;
     private final ObjectMapper objectMapper;
 
+    @Value("${spyglass.ai.base-url:http://localhost:8085}")
+    private String aiBaseUrl;
+
     @Value("${camunda.client.rest-address:http://localhost:8088}")
     private String camundaRestAddress;
+
+    @Value("${camunda.client.auth.method:oidc}")
+    private String camundaAuthMethod;
+
+    @Value("${camunda.client.auth.client-id:}")
+    private String camundaClientId;
+
+    @Value("${camunda.client.auth.client-secret:}")
+    private String camundaClientSecret;
+
+    @Value("${camunda.client.auth.token-url:}")
+    private String camundaTokenUrl;
+
+    @Value("${camunda.client.auth.audience:}")
+    private String camundaAudience;
+
+    private volatile String cachedCamundaAccessToken;
+    private volatile long cachedCamundaAccessTokenExpiresAtMs;
 
     @Override
     public Object execute(OutboundConnectorContext ctx) throws Exception {
@@ -57,11 +80,9 @@ public class SpyglassConnector implements OutboundConnectorFunction {
 
         final DecisionInput in = ctx.bindVariables(DecisionInput.class);
         final JobContext job = ctx.getJobContext();
-//    final WebClient http = webClientBuilder.build();
-        final WebClient http = webClientBuilder
-                .defaultHeaders(headers ->
-                        headers.setBasicAuth("demo", "demo"))
-                .build();
+
+        final WebClient aiHttp = webClientBuilder.build();
+        final WebClient camundaHttp = buildCamundaWebClient();
 
         validateInput(in);
 
@@ -78,8 +99,10 @@ public class SpyglassConnector implements OutboundConnectorFunction {
             throw new ValidationException("gatewayId must not be empty");
         }
 
+        final String aiUrl = normalizeBaseUrl(aiBaseUrl);
+
         final long contextSpecStartedAt = System.nanoTime();
-        final PolicyContextSpecDTO contextSpec = fetchContextSpec(http, in.aiUrl(), policyId);
+        final PolicyContextSpecDTO contextSpec = fetchContextSpec(aiHttp, aiUrl, policyId);
         final long contextSpecDurationMs = nanosToMillis(System.nanoTime() - contextSpecStartedAt);
 
         final List<String> whitelist = contextSpec.variableWhitelist() != null
@@ -88,11 +111,15 @@ public class SpyglassConnector implements OutboundConnectorFunction {
 
         final long variablesStartedAt = System.nanoTime();
         final Map<String, Object> businessVariables =
-                fetchVariablesByProcessInstanceKey(http, processInstanceKey, whitelist);
+                fetchVariablesByProcessInstanceKey(camundaHttp, processInstanceKey, whitelist);
         final long variableFetchDurationMs = nanosToMillis(System.nanoTime() - variablesStartedAt);
 
-        log.debug("Spyglass connector resolved policyId={}, processInstanceKey={}, fetchedVariables={}",
-                policyId, processInstanceKey, businessVariables);
+        log.debug(
+                "Spyglass connector resolved policyId={}, processInstanceKey={}, fetchedVariables={}",
+                policyId,
+                processInstanceKey,
+                businessVariables
+        );
 
         final List<String> requestedOutcomes = parseOutcomesCsv(in.allowedOutcomesCsv());
         final List<String> resolvedOutcomes =
@@ -112,15 +139,17 @@ public class SpyglassConnector implements OutboundConnectorFunction {
         );
 
         final long decisionStartedAt = System.nanoTime();
-        final DecisionRespDTO resp = http.post()
-                .uri(in.aiUrl() + "/v1/decision")
+        final DecisionRespDTO resp = aiHttp.post()
+                .uri(aiUrl + "/v1/decision")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(req)
                 .retrieve()
                 .onStatus(
                         status -> status.is4xxClientError() || status.is5xxServerError(),
                         r -> r.bodyToMono(String.class).map(body ->
-                                new IllegalStateException("AI decision API error " + r.statusCode() + ": " + body)
+                                new IllegalStateException(
+                                        "AI decision API error " + r.statusCode() + ": " + body
+                                )
                         )
                 )
                 .bodyToMono(DecisionRespDTO.class)
@@ -162,21 +191,81 @@ public class SpyglassConnector implements OutboundConnectorFunction {
         );
     }
 
-    private static long nanosToMillis(long nanos) {
-        return nanos / 1_000_000;
+    private WebClient buildCamundaWebClient() {
+        final WebClient.Builder builder = webClientBuilder.clone();
+
+        if ("oidc".equalsIgnoreCase(camundaAuthMethod)) {
+            builder.defaultHeaders(headers -> headers.setBearerAuth(getCamundaAccessToken()));
+            return builder.build();
+        }
+
+        if ("none".equalsIgnoreCase(camundaAuthMethod)) {
+            return builder.build();
+        }
+
+        throw new ValidationException("Unsupported Camunda authentication method: " + camundaAuthMethod);
     }
 
-    private void validateInput(DecisionInput in) {
-        if (in.threshold() != null && (in.threshold() < 0 || in.threshold() > 1)) {
-            throw new ValidationException("threshold must be 0..1");
+    private String getCamundaAccessToken() {
+        long now = System.currentTimeMillis();
+
+        if (cachedCamundaAccessToken != null && now < cachedCamundaAccessTokenExpiresAtMs) {
+            return cachedCamundaAccessToken;
         }
 
-        if (isBlank(in.aiUrl())) {
-            throw new ValidationException("aiUrl must not be empty");
-        }
+        synchronized (this) {
+            now = System.currentTimeMillis();
 
-        if (isBlank(in.policyId())) {
-            throw new ValidationException("policyId must not be empty");
+            if (cachedCamundaAccessToken != null && now < cachedCamundaAccessTokenExpiresAtMs) {
+                return cachedCamundaAccessToken;
+            }
+
+            if (isBlank(camundaClientId) || isBlank(camundaClientSecret) || isBlank(camundaTokenUrl)) {
+                throw new ValidationException(
+                        "Camunda OIDC authentication requires client-id, client-secret and token-url"
+                );
+            }
+
+            final MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+            form.add("grant_type", "client_credentials");
+            form.add("client_id", camundaClientId);
+            form.add("client_secret", camundaClientSecret);
+
+            if (!isBlank(camundaAudience)) {
+                form.add("audience", camundaAudience);
+            }
+
+            final TokenResponse response = webClientBuilder.build()
+                    .post()
+                    .uri(camundaTokenUrl)
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .bodyValue(form)
+                    .retrieve()
+                    .onStatus(
+                            status -> status.is4xxClientError() || status.is5xxServerError(),
+                            r -> r.bodyToMono(String.class).map(body ->
+                                    new IllegalStateException(
+                                            "Camunda OIDC token request failed " + r.statusCode() + ": " + body
+                                    )
+                            )
+                    )
+                    .bodyToMono(TokenResponse.class)
+                    .timeout(HTTP_TIMEOUT)
+                    .block();
+
+            if (response == null || isBlank(response.accessToken())) {
+                throw new IllegalStateException("Empty Camunda OIDC token response");
+            }
+
+            final long expiresInSeconds = response.expiresIn() != null
+                    ? response.expiresIn()
+                    : 300;
+
+            cachedCamundaAccessToken = response.accessToken();
+            cachedCamundaAccessTokenExpiresAtMs =
+                    now + Math.max(30, expiresInSeconds - 30) * 1000;
+
+            return cachedCamundaAccessToken;
         }
     }
 
@@ -187,7 +276,9 @@ public class SpyglassConnector implements OutboundConnectorFunction {
                 .onStatus(
                         status -> status.is4xxClientError() || status.is5xxServerError(),
                         r -> r.bodyToMono(String.class).map(body ->
-                                new IllegalStateException("Context-spec API error " + r.statusCode() + ": " + body)
+                                new IllegalStateException(
+                                        "Context-spec API error " + r.statusCode() + ": " + body
+                                )
                         )
                 )
                 .bodyToMono(PolicyContextSpecDTO.class)
@@ -215,6 +306,8 @@ public class SpyglassConnector implements OutboundConnectorFunction {
         final int maxAttempts = 10;
         final long sleepMs = 400;
 
+        final String camundaUrl = normalizeBaseUrl(camundaRestAddress);
+
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             final Map<String, Object> body = Map.of(
                     "filter", Map.of(
@@ -225,11 +318,15 @@ public class SpyglassConnector implements OutboundConnectorFunction {
                     )
             );
 
-            log.debug("variables/search attempt={}, processInstanceKey={}, whitelist={}",
-                    attempt, processInstanceKey, whitelist);
+            log.debug(
+                    "variables/search attempt={}, processInstanceKey={}, whitelist={}",
+                    attempt,
+                    processInstanceKey,
+                    whitelist
+            );
 
             final Map<String, Object> response = http.post()
-                    .uri(camundaRestAddress + "/v2/variables/search")
+                    .uri(camundaUrl + "/v2/variables/search")
                     .contentType(MediaType.APPLICATION_JSON)
                     .bodyValue(body)
                     .retrieve()
@@ -252,6 +349,7 @@ public class SpyglassConnector implements OutboundConnectorFunction {
                     sleepQuietly(sleepMs);
                     continue;
                 }
+
                 return Map.of();
             }
 
@@ -278,6 +376,16 @@ public class SpyglassConnector implements OutboundConnectorFunction {
         return Map.of();
     }
 
+    private void validateInput(DecisionInput in) {
+        if (in.threshold() != null && (in.threshold() < 0 || in.threshold() > 1)) {
+            throw new ValidationException("threshold must be 0..1");
+        }
+
+        if (isBlank(in.policyId())) {
+            throw new ValidationException("policyId must not be empty");
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> extractItems(Map<String, Object> response) {
         if (response == null) {
@@ -295,12 +403,17 @@ public class SpyglassConnector implements OutboundConnectorFunction {
                 .toList();
     }
 
+    private static long nanosToMillis(long nanos) {
+        return nanos / 1_000_000;
+    }
+
     private static List<String> parseOutcomesCsv(String csv) {
         if (csv == null) {
             return null;
         }
 
         final String s = csv.trim();
+
         if (s.isEmpty()) {
             return null;
         }
@@ -314,6 +427,20 @@ public class SpyglassConnector implements OutboundConnectorFunction {
         return list.isEmpty() ? null : list;
     }
 
+    private static String normalizeBaseUrl(String url) {
+        if (isBlank(url)) {
+            throw new ValidationException("Base URL must not be empty");
+        }
+
+        String normalized = url.trim();
+
+        while (normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+
+        return normalized;
+    }
+
     private static boolean isBlank(String s) {
         return s == null || s.trim().isEmpty();
     }
@@ -322,6 +449,7 @@ public class SpyglassConnector implements OutboundConnectorFunction {
         if (!isBlank(first)) {
             return first;
         }
+
         return second;
     }
 
@@ -344,5 +472,14 @@ public class SpyglassConnector implements OutboundConnectorFunction {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while waiting for variables/search consistency", e);
         }
+    }
+
+    private record TokenResponse(
+            @JsonProperty("access_token")
+            String accessToken,
+
+            @JsonProperty("expires_in")
+            Long expiresIn
+    ) {
     }
 }

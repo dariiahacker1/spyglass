@@ -8,7 +8,7 @@ export default function ProcessList({ processes, onOpenProcess }) {
           <p className="empty-processes__eyebrow">No processes yet</p>
           <h2 className="empty-processes__title">No uploaded processes</h2>
           <p className="empty-processes__copy">
-            Rewrite a BPMN process and save it to see it here.
+            Create and save a process to see it here.
           </p>
         </div>
       </section>

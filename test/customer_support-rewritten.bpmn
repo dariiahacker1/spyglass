@@ -1,0 +1,393 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" exporter="Camunda Modeler" exporterVersion="5.43.1" expressionLanguage="http://www.w3.org/1999/XPath" id="Definitions_CustomerSupportPrefillDemo" targetNamespace="http://spyglass.ai/bpmn" typeLanguage="http://www.w3.org/2001/XMLSchema">
+    
+  <bpmn:process id="customer_support_demo" isClosed="false" isExecutable="true" name="Customer Support Prefill Demo" processType="None">
+        
+    <bpmn:startEvent id="StartEvent_CustomerRequestSubmitted" isInterrupting="true" name="Customer Request Submitted" parallelMultiple="false">
+            
+      <bpmn:outgoing>Flow_Start_To_Submit</bpmn:outgoing>
+          
+    </bpmn:startEvent>
+        
+    <bpmn:userTask camunda:assignee="customer" completionQuantity="1" id="UserTask_SubmitSupportRequest" implementation="##unspecified" isForCompensation="false" name="Submit Support Request" startQuantity="1">
+            
+      <bpmn:extensionElements>
+                
+        <zeebe:formDefinition formId="submit-support-request-form"/>
+                
+        <zeebe:userTask/>
+              
+      </bpmn:extensionElements>
+            
+      <bpmn:incoming>Flow_Start_To_Submit</bpmn:incoming>
+            
+      <bpmn:outgoing>Flow_Submit_To_Review</bpmn:outgoing>
+          
+    </bpmn:userTask>
+        
+    <bpmn:userTask camunda:assignee="support.agent" completionQuantity="1" id="UserTask_ReviewSupportRequest" implementation="##unspecified" isForCompensation="false" name="Review Support Request" startQuantity="1">
+            
+      <bpmn:extensionElements>
+                
+        <zeebe:formDefinition formId="review-support-request-form"/>
+                
+        <zeebe:userTask/>
+              
+        <zeebe:properties>
+          <zeebe:property name="spyglass" value="true"/>
+        </zeebe:properties>
+      </bpmn:extensionElements>
+      <incoming xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL">flow_fallback</incoming>
+            
+      
+      <bpmn:outgoing>Flow_Review_To_Gateway</bpmn:outgoing>
+          
+    </bpmn:userTask>
+        
+    <bpmn:exclusiveGateway gatewayDirection="Unspecified" id="Gateway_FinalSupportAction" name="Final Action?">
+            
+      <bpmn:incoming>Flow_Review_To_Gateway</bpmn:incoming>
+      <incoming xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL">flow_pass</incoming>
+            
+      <bpmn:outgoing>Flow_Gateway_To_SendResponse</bpmn:outgoing>
+            
+      <bpmn:outgoing>Flow_Gateway_To_Escalate</bpmn:outgoing>
+            
+      <bpmn:outgoing>Flow_Gateway_To_Close</bpmn:outgoing>
+          
+    </bpmn:exclusiveGateway>
+        
+    <bpmn:serviceTask completionQuantity="1" id="ServiceTask_SendCustomerResponse" implementation="##WebService" isForCompensation="false" name="Send Customer Response" startQuantity="1">
+            
+      <bpmn:extensionElements>
+                
+        <zeebe:taskDefinition type="send-customer-response"/>
+              
+      </bpmn:extensionElements>
+            
+      <bpmn:incoming>Flow_Gateway_To_SendResponse</bpmn:incoming>
+            
+      <bpmn:outgoing>Flow_SendResponse_To_EndResponded</bpmn:outgoing>
+          
+    </bpmn:serviceTask>
+        
+    <bpmn:serviceTask completionQuantity="1" id="ServiceTask_EscalateToSpecialist" implementation="##WebService" isForCompensation="false" name="Escalate to Specialist" startQuantity="1">
+            
+      <bpmn:extensionElements>
+                
+        <zeebe:taskDefinition type="escalate-support-ticket"/>
+              
+      </bpmn:extensionElements>
+            
+      <bpmn:incoming>Flow_Gateway_To_Escalate</bpmn:incoming>
+            
+      <bpmn:outgoing>Flow_Escalate_To_EndEscalated</bpmn:outgoing>
+          
+    </bpmn:serviceTask>
+        
+    <bpmn:serviceTask completionQuantity="1" id="ServiceTask_CloseTicket" implementation="##WebService" isForCompensation="false" name="Close Ticket" startQuantity="1">
+            
+      <bpmn:extensionElements>
+                
+        <zeebe:taskDefinition type="close-support-ticket"/>
+              
+      </bpmn:extensionElements>
+            
+      <bpmn:incoming>Flow_Gateway_To_Close</bpmn:incoming>
+            
+      <bpmn:outgoing>Flow_Close_To_EndClosed</bpmn:outgoing>
+          
+    </bpmn:serviceTask>
+        
+    <bpmn:endEvent id="EndEvent_ResponseSent" name="Response Sent">
+            
+      <bpmn:incoming>Flow_SendResponse_To_EndResponded</bpmn:incoming>
+          
+    </bpmn:endEvent>
+        
+    <bpmn:endEvent id="EndEvent_Escalated" name="Ticket Escalated">
+            
+      <bpmn:incoming>Flow_Escalate_To_EndEscalated</bpmn:incoming>
+          
+    </bpmn:endEvent>
+        
+    <bpmn:endEvent id="EndEvent_Closed" name="Ticket Closed">
+            
+      <bpmn:incoming>Flow_Close_To_EndClosed</bpmn:incoming>
+          
+    </bpmn:endEvent>
+        
+    <bpmn:sequenceFlow id="Flow_Start_To_Submit" sourceRef="StartEvent_CustomerRequestSubmitted" targetRef="UserTask_SubmitSupportRequest"/>
+        
+    <bpmn:sequenceFlow id="Flow_Submit_To_Review" sourceRef="UserTask_SubmitSupportRequest" targetRef="precheck_service"/>
+        
+    <bpmn:sequenceFlow id="Flow_Review_To_Gateway" sourceRef="UserTask_ReviewSupportRequest" targetRef="Gateway_FinalSupportAction"/>
+        
+    <bpmn:sequenceFlow id="Flow_Gateway_To_SendResponse" sourceRef="Gateway_FinalSupportAction" targetRef="ServiceTask_SendCustomerResponse">
+            
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= finalAction = "Respond"</bpmn:conditionExpression>
+          
+    </bpmn:sequenceFlow>
+        
+    <bpmn:sequenceFlow id="Flow_Gateway_To_Escalate" sourceRef="Gateway_FinalSupportAction" targetRef="ServiceTask_EscalateToSpecialist">
+            
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= finalAction = "Escalate"</bpmn:conditionExpression>
+          
+    </bpmn:sequenceFlow>
+        
+    <bpmn:sequenceFlow id="Flow_Gateway_To_Close" sourceRef="Gateway_FinalSupportAction" targetRef="ServiceTask_CloseTicket">
+            
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= finalAction = "Close"</bpmn:conditionExpression>
+          
+    </bpmn:sequenceFlow>
+        
+    <bpmn:sequenceFlow id="Flow_SendResponse_To_EndResponded" sourceRef="ServiceTask_SendCustomerResponse" targetRef="EndEvent_ResponseSent"/>
+        
+    <bpmn:sequenceFlow id="Flow_Escalate_To_EndEscalated" sourceRef="ServiceTask_EscalateToSpecialist" targetRef="EndEvent_Escalated"/>
+        
+    <bpmn:sequenceFlow id="Flow_Close_To_EndClosed" sourceRef="ServiceTask_CloseTicket" targetRef="EndEvent_Closed"/>
+    <serviceTask id="precheck_service" name="Spyglass Decision" zeebe:modelerTemplate="spyglass-ai-decision-template" zeebe:modelerTemplateIcon="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAyIiBoZWlnaHQ9IjUwMSIgdmlld0JveD0iMCAwIDUwMiA1MDEiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0yNDIuNTA3IDMuNTEwNUMyNDcuMTk5IC0xLjE3MDIzIDI1NC44MDYgLTEuMTcwMTYgMjU5LjQ5NyAzLjUxMDVMNDk4LjQ4NSAyNDEuOTUzQzUwMy4xNzcgMjQ2LjYzNCA1MDMuMTc3IDI1NC4yMjMgNDk4LjQ4NSAyNTguOTA0TDI1OS40OTcgNDk3LjM0NUMyNTQuODA2IDUwMi4wMjYgMjQ3LjE5OSA1MDIuMDI2IDI0Mi41MDcgNDk3LjM0NUwzLjUxODY2IDI1OC45MDRDLTEuMTcyOTQgMjU0LjIyMyAtMS4xNzI4NCAyNDYuNjM0IDMuNTE4NjYgMjQxLjk1M0wyNDIuNTA3IDMuNTEwNVpNODAuMjAyMyAyNDkuMjIzTDI0OS43OTQgNDE4LjQyOEw0MTkuMzg3IDI0OS4yMjNMMjQ5Ljc5NCA4MC4wMTkzTDgwLjIwMjMgMjQ5LjIyM1pNMzIzLjQ4IDIxMC40NEMzNDUuMzIxIDIxMC40NCAzNjMuMDI2IDIyOC4xMDYgMzYzLjAyNiAyNDkuODk3QzM2My4wMjYgMjcxLjY4OCAzNDUuMzIxIDI4OS4zNTMgMzIzLjQ4IDI4OS4zNTNDMzA4LjIyMiAyODkuMzUzIDI5NC45ODUgMjgwLjczMiAyODguMzkgMjY4LjEwN0gyMTIuNTQ5QzIwNS45NTMgMjgwLjczMiAxOTIuNzE2IDI4OS4zNTMgMTc3LjQ1OSAyODkuMzUzQzE1NS42MTggMjg5LjM1MyAxMzcuOTEyIDI3MS42ODggMTM3LjkxMiAyNDkuODk3QzEzNy45MTIgMjI4LjEwNiAxNTUuNjE4IDIxMC40NCAxNzcuNDU5IDIxMC40NEMxOTIuNzE2IDIxMC40NCAyMDUuOTUzIDIxOS4wNjEgMjEyLjU0OSAyMzEuNjg2SDI4OC4zOUMyOTQuOTg1IDIxOS4wNjEgMzA4LjIyMyAyMTAuNDQgMzIzLjQ4IDIxMC40NFoiIGZpbGw9InVybCgjcGFpbnQwX2xpbmVhcl8zNV8yNjcpIi8+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MF9saW5lYXJfMzVfMjY3IiB4MT0iMjUxLjAwMiIgeTE9Ii0wLjAwMDI0NDE0MSIgeDI9IjI1MS4wMDIiIHkyPSI1MDAuODU2IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CjxzdG9wIHN0b3AtY29sb3I9IiM4OTQzREQiLz4KPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjQzZBM0YxIi8+CjwvbGluZWFyR3JhZGllbnQ+CjwvZGVmcz4KPC9zdmc+Cg==" zeebe:modelerTemplateVersion="1" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL">
+      <extensionElements>
+        <zeebe:taskDefinition retries="3" type="spyglass:ai-decision"/>
+        <zeebe:ioMapping>
+          <zeebe:input source="http://spyglass-ai:8085" target="aiUrl"/>
+          <zeebe:input source="support_prefill_policy_v1" target="policyId"/>
+          <zeebe:input source="1.0" target="threshold"/>
+          <zeebe:input source="Prefill" target="allowedOutcomesCsv"/>
+          <zeebe:input source="customer_support_demo" target="processId"/>
+          <zeebe:input source="Gateway_FinalSupportAction" target="gatewayId"/>
+          <zeebe:output source="=if spyglass.patch.ticketCategory != null and spyglass.patch.ticketCategory != &quot;&quot; then spyglass.patch.ticketCategory else ticketCategory" target="ticketCategory"/>
+          <zeebe:output source="=if spyglass.patch.ticketPriority != null and spyglass.patch.ticketPriority != &quot;&quot; then spyglass.patch.ticketPriority else ticketPriority" target="ticketPriority"/>
+          <zeebe:output source="=if spyglass.patch.ticketSummary != null and spyglass.patch.ticketSummary != &quot;&quot; then spyglass.patch.ticketSummary else ticketSummary" target="ticketSummary"/>
+          <zeebe:output source="=if spyglass.patch.draftResponse != null and spyglass.patch.draftResponse != &quot;&quot; then spyglass.patch.draftResponse else draftResponse" target="draftResponse"/>
+          <zeebe:output source="= spyglass.auto" target="spyglassAuto"/>
+          <zeebe:output source="= spyglass.outcome" target="spyglassOutcome"/>
+          <zeebe:output source="= spyglass.confidence" target="spyglassConfidence"/>
+        </zeebe:ioMapping>
+        <zeebe:taskHeaders>
+          <zeebe:header key="resultVariable" value="spyglass"/>
+          <zeebe:header key="X-Feature" value="SpyglassV1"/>
+        </zeebe:taskHeaders>
+        <zeebe:properties>
+          <zeebe:property name="spyglass" value="true"/>
+          <zeebe:property name="spyglass" value="true"/>
+        </zeebe:properties>
+      </extensionElements>
+      <incoming>Flow_Submit_To_Review</incoming>
+      <outgoing>flow_svc_gw</outgoing>
+    </serviceTask>
+    <exclusiveGateway default="flow_fallback" id="gw_injected" name="Auto or Manual?" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL">
+      <extensionElements>
+        <zeebe:properties>
+          <zeebe:property name="spyglass" value="true"/>
+        </zeebe:properties>
+      </extensionElements>
+      <incoming>flow_svc_gw</incoming>
+      <outgoing>flow_pass</outgoing>
+      <outgoing>flow_fallback</outgoing>
+    </exclusiveGateway>
+    <sequenceFlow id="flow_svc_gw" sourceRef="precheck_service" targetRef="gw_injected" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"/>
+    <sequenceFlow id="flow_pass" sourceRef="gw_injected" targetRef="Gateway_FinalSupportAction" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL">
+      <conditionExpression id="conditionExpression_39c39c31-b1b1-4e07-b748-629997c61eed">=spyglassAuto = true</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="flow_fallback" sourceRef="gw_injected" targetRef="UserTask_ReviewSupportRequest" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"/>
+      
+  </bpmn:process>
+    
+  <bpmndi:BPMNDiagram id="BPMNDiagram_CustomerSupportPrefillDemo">
+        
+    <bpmndi:BPMNPlane bpmnElement="customer_support_demo" id="BPMNPlane_CustomerSupportPrefillDemo">
+            
+      <bpmndi:BPMNShape bpmnElement="StartEvent_CustomerRequestSubmitted" id="Shape_StartEvent_CustomerRequestSubmitted">
+                
+        <dc:Bounds height="36" width="36" x="170" y="230"/>
+                
+        <bpmndi:BPMNLabel>
+                    
+          <dc:Bounds height="40" width="50" x="164" y="266"/>
+                  
+        </bpmndi:BPMNLabel>
+              
+      </bpmndi:BPMNShape>
+            
+      <bpmndi:BPMNShape bpmnElement="UserTask_SubmitSupportRequest" id="Shape_UserTask_SubmitSupportRequest">
+                
+        <dc:Bounds height="80" width="100" x="270" y="208"/>
+              
+      </bpmndi:BPMNShape>
+            
+      <bpmndi:BPMNShape bpmnElement="UserTask_ReviewSupportRequest" id="Shape_UserTask_ReviewSupportRequest">
+                
+        <dc:Bounds height="80" width="100" x="660.0" y="288.0"/>
+              
+      </bpmndi:BPMNShape>
+            
+      <bpmndi:BPMNShape bpmnElement="Gateway_FinalSupportAction" id="Shape_Gateway_FinalSupportAction" isMarkerVisible="true">
+                
+        <dc:Bounds height="50" width="50" x="820.0" y="223.0"/>
+                
+        <bpmndi:BPMNLabel>
+                    
+          <dc:Bounds height="14" width="63" x="814.0" y="273.0"/>
+                  
+        </bpmndi:BPMNLabel>
+              
+      </bpmndi:BPMNShape>
+            
+      <bpmndi:BPMNShape bpmnElement="ServiceTask_CloseTicket" id="Shape_ServiceTask_CloseTicket">
+                
+        <dc:Bounds height="80" width="100" x="930.0" y="330.0"/>
+              
+      </bpmndi:BPMNShape>
+            
+      <bpmndi:BPMNShape bpmnElement="EndEvent_Closed" id="Shape_EndEvent_Closed">
+                
+        <dc:Bounds height="36" width="36" x="1092.0" y="352.0"/>
+                
+        <bpmndi:BPMNLabel>
+                    
+          <dc:Bounds height="14" width="67" x="1077.0" y="393.0"/>
+                  
+        </bpmndi:BPMNLabel>
+              
+      </bpmndi:BPMNShape>
+            
+      <bpmndi:BPMNShape bpmnElement="ServiceTask_EscalateToSpecialist" id="Shape_ServiceTask_EscalateToSpecialist">
+                
+        <dc:Bounds height="80" width="100" x="930.0" y="208.0"/>
+              
+      </bpmndi:BPMNShape>
+            
+      <bpmndi:BPMNShape bpmnElement="EndEvent_Escalated" id="Shape_EndEvent_Escalated">
+                
+        <dc:Bounds height="36" width="36" x="1092.0" y="230.0"/>
+                
+        <bpmndi:BPMNLabel>
+                    
+          <dc:Bounds height="14" width="81" x="1070.0" y="271.0"/>
+                  
+        </bpmndi:BPMNLabel>
+              
+      </bpmndi:BPMNShape>
+            
+      <bpmndi:BPMNShape bpmnElement="ServiceTask_SendCustomerResponse" id="Shape_ServiceTask_SendCustomerResponse">
+                
+        <dc:Bounds height="80" width="100" x="930.0" y="80.0"/>
+              
+      </bpmndi:BPMNShape>
+            
+      <bpmndi:BPMNShape bpmnElement="EndEvent_ResponseSent" id="Shape_EndEvent_ResponseSent">
+                
+        <dc:Bounds height="36" width="36" x="1092.0" y="102.0"/>
+                
+        <bpmndi:BPMNLabel>
+                    
+          <dc:Bounds height="14" width="76" x="1072.0" y="143.0"/>
+                  
+        </bpmndi:BPMNLabel>
+              
+      </bpmndi:BPMNShape>
+            
+      <bpmndi:BPMNEdge bpmnElement="Flow_Start_To_Submit" id="Edge_Flow_Start_To_Submit">
+                
+        <di:waypoint x="206" y="248"/>
+                
+        <di:waypoint x="270" y="248"/>
+              
+      </bpmndi:BPMNEdge>
+            
+      <bpmndi:BPMNEdge bpmnElement="Flow_Submit_To_Review" id="Edge_Flow_Submit_To_Review">
+        <di:waypoint x="370.0" y="248.0"/>
+        <di:waypoint x="410.0" y="248.0"/>
+                
+        
+      
+      </bpmndi:BPMNEdge>
+            
+      <bpmndi:BPMNEdge bpmnElement="Flow_Review_To_Gateway" id="Edge_Flow_Review_To_Gateway">
+        <di:waypoint x="760.0" y="328.0"/>
+        <di:waypoint x="845.0" y="328.0"/>
+        <di:waypoint x="845.0" y="303.0"/>
+        <di:waypoint x="845.0" y="273.0"/>
+                
+        
+      
+      </bpmndi:BPMNEdge>
+            
+      <bpmndi:BPMNEdge bpmnElement="Flow_Gateway_To_SendResponse" id="Edge_Flow_Gateway_To_SendResponse">
+                
+        <di:waypoint x="845.0" y="223"/>
+                
+        <di:waypoint x="845.0" y="120"/>
+                
+        <di:waypoint x="930.0" y="120"/>
+              
+      </bpmndi:BPMNEdge>
+            
+      <bpmndi:BPMNEdge bpmnElement="Flow_Gateway_To_Escalate" id="Edge_Flow_Gateway_To_Escalate">
+                
+        <di:waypoint x="870.0" y="248"/>
+                
+        <di:waypoint x="930.0" y="248"/>
+              
+      </bpmndi:BPMNEdge>
+            
+      <bpmndi:BPMNEdge bpmnElement="Flow_Gateway_To_Close" id="Edge_Flow_Gateway_To_Close">
+                
+        <di:waypoint x="845.0" y="273"/>
+                
+        <di:waypoint x="845.0" y="370"/>
+                
+        <di:waypoint x="930.0" y="370"/>
+              
+      </bpmndi:BPMNEdge>
+            
+      <bpmndi:BPMNEdge bpmnElement="Flow_SendResponse_To_EndResponded" id="Edge_Flow_SendResponse_To_EndResponded">
+                
+        <di:waypoint x="1030.0" y="120"/>
+                
+        <di:waypoint x="1092.0" y="120"/>
+              
+      </bpmndi:BPMNEdge>
+            
+      <bpmndi:BPMNEdge bpmnElement="Flow_Escalate_To_EndEscalated" id="Edge_Flow_Escalate_To_EndEscalated">
+                
+        <di:waypoint x="1030.0" y="248"/>
+                
+        <di:waypoint x="1092.0" y="248"/>
+              
+      </bpmndi:BPMNEdge>
+            
+      <bpmndi:BPMNEdge bpmnElement="Flow_Close_To_EndClosed" id="Edge_Flow_Close_To_EndClosed">
+                
+        <di:waypoint x="1030.0" y="370"/>
+                
+        <di:waypoint x="1092.0" y="370"/>
+              
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape bpmnElement="precheck_service" id="BPMNShape_503657d8-cb48-47f9-a218-ea144f510a5b">
+        <dc:Bounds height="80.0" width="100.0" x="410.0" y="208.0"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="gw_injected" id="BPMNShape_6a73616f-4188-46d2-a305-515e753e3a5e">
+        <dc:Bounds height="50.0" width="50.0" x="550.0" y="223.0"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge bpmnElement="flow_svc_gw" id="BPMNEdge_e802f9a2-0fde-4b04-a34c-742e021707fe">
+        <di:waypoint x="510.0" y="248.0"/>
+        <di:waypoint x="550.0" y="248.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow_pass" id="BPMNEdge_bd74a461-bbcd-4738-b6e9-11214664643f">
+        <di:waypoint x="600.0" y="248.0"/>
+        <di:waypoint x="820.0" y="248.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow_fallback" id="BPMNEdge_0c55b519-decd-4ed8-9faf-2953b19615a3">
+        <di:waypoint x="575.0" y="273.0"/>
+        <di:waypoint x="575.0" y="328.0"/>
+        <di:waypoint x="630.0" y="328.0"/>
+        <di:waypoint x="660.0" y="328.0"/>
+      </bpmndi:BPMNEdge>
+          
+    </bpmndi:BPMNPlane>
+      
+  </bpmndi:BPMNDiagram>
+  
+</bpmn:definitions>

@@ -1,3 +1,4 @@
+import process from 'node:process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import svgr from 'vite-plugin-svgr';
@@ -9,7 +10,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://spyglass-rewriter:8090',
+        target: process.env.REWRITER_API_URL || 'http://localhost:8090',
         changeOrigin: true,
       },
     },

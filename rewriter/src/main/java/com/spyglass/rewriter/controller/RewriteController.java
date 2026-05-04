@@ -4,9 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.spyglass.rewriter.model.*;
 import com.spyglass.rewriter.persistence.PolicyEntity;
 import com.spyglass.rewriter.persistence.ProcessEntity;
-import com.spyglass.rewriter.service.PolicyPersistenceService;
-import com.spyglass.rewriter.service.PolicyQueryService;
-import com.spyglass.rewriter.service.ProcessPersistenceService;
+import com.spyglass.rewriter.service.PolicyService;
+import com.spyglass.rewriter.service.ProcessService;
 import com.spyglass.rewriter.service.RewriteService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -18,6 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -25,9 +25,8 @@ import java.nio.charset.StandardCharsets;
 @Validated
 public class RewriteController {
 
-    private final PolicyPersistenceService policyPersistenceService;
-    private final PolicyQueryService policyQueryService;
-    private final ProcessPersistenceService processPersistenceService;
+    private final PolicyService policyService;
+    private final ProcessService processService;
     private final RewriteService rewriteService;
     private final ObjectMapper objectMapper;
 
@@ -45,7 +44,7 @@ public class RewriteController {
      */
     @PostMapping(value = "/policies", consumes = MediaType.APPLICATION_JSON_VALUE)
     public PolicyResponse createPolicyFromJson(@Valid @RequestBody CreatePolicyRequest request) {
-        PolicyEntity entity = policyPersistenceService.savePolicy(request.policyJson());
+        PolicyEntity entity = policyService.savePolicy(request.policyJson());
         return toPolicyResponse(entity);
     }
 
@@ -56,7 +55,7 @@ public class RewriteController {
     @PostMapping(value = "/policies", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public PolicyResponse createPolicyFromFile(@RequestPart("file") MultipartFile file) {
         String policyJson = readRequiredUtf8File(file, "policy file");
-        PolicyEntity entity = policyPersistenceService.savePolicy(policyJson);
+        PolicyEntity entity = policyService.savePolicy(policyJson);
         return toPolicyResponse(entity);
     }
 
@@ -65,7 +64,7 @@ public class RewriteController {
      */
     @GetMapping("/policies/{policyId}")
     public PolicyResponse getPolicy(@PathVariable @NotBlank String policyId) {
-        PolicyEntity entity = policyQueryService.getPolicyEntity(policyId);
+        PolicyEntity entity = policyService.getPolicyEntity(policyId);
         return toPolicyResponse(entity);
     }
 
@@ -75,7 +74,7 @@ public class RewriteController {
      */
     @PostMapping(value = "/processes", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ProcessResponse createProcessFromJson(@Valid @RequestBody CreateProcessRequest request) {
-        ProcessEntity entity = processPersistenceService.saveProcess(
+        ProcessEntity entity = processService.saveProcess(
                 request.processKey(),
                 request.name(),
                 request.originalBpmnXml(),
@@ -100,7 +99,7 @@ public class RewriteController {
     ) {
         String originalBpmnXml = readRequiredUtf8File(file, "BPMN file");
 
-        ProcessEntity entity = processPersistenceService.saveProcess(
+        ProcessEntity entity = processService.saveProcess(
                 processKey,
                 name,
                 originalBpmnXml,
@@ -110,12 +109,19 @@ public class RewriteController {
         return toProcessResponse(entity);
     }
 
+    @GetMapping("/processes")
+    public List<ProcessResponse> getProcesses() {
+        return processService.getAllProcesses().stream()
+                .map(this::toProcessResponse)
+                .toList();
+    }
+
     /**
      * Returns a process by processKey, including original and rewritten BPMN XML.
      */
     @GetMapping("/processes/{processKey}")
     public ProcessResponse getProcess(@PathVariable @NotBlank String processKey) {
-        ProcessEntity entity = processPersistenceService.getByProcessKeyOrThrow(processKey);
+        ProcessEntity entity = processService.getByProcessKeyOrThrow(processKey);
         return toProcessResponse(entity);
     }
 

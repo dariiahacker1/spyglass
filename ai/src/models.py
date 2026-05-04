@@ -33,13 +33,12 @@ class DecisionReq(BaseModel):
 
 class DecisionResp(BaseModel):
     auto: bool
-    outcome: str
+    outcome: Optional[str] = None
     confidence: float
     reason: str
     evidence: List[Any] = Field(default_factory=list)
     latencyMs: int
     patch: Dict[str, Any] = Field(default_factory=dict)
-
 
 class PolicyContextSpecResp(BaseModel):
     policyId: str

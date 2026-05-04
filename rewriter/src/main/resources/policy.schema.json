@@ -66,6 +66,9 @@
               "maximum": 1
             }
           }
+        },
+        "autoExecution": {
+          "type": "boolean"
         }
       }
     },
@@ -249,10 +252,7 @@
       "required": [
         "enabled",
         "write",
-        "retrieve",
-        "topK",
-        "storeContextFields",
-        "indexContextFields"
+        "retrieve"
       ],
       "additionalProperties": false,
       "properties": {
@@ -291,7 +291,45 @@
           "minimum": 1,
           "maximum": 20
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "write": {
+                "const": true
+              }
+            },
+            "required": [
+              "write"
+            ]
+          },
+          "then": {
+            "required": [
+              "storeContextFields"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "retrieve": {
+                "const": true
+              }
+            },
+            "required": [
+              "retrieve"
+            ]
+          },
+          "then": {
+            "required": [
+              "topK",
+              "indexContextFields",
+              "maxPromptCases"
+            ]
+          }
+        }
+      ]
     },
     "prompt": {
       "type": "object",
