@@ -10,7 +10,7 @@ from .llm_providers import (
 
 _PROVIDER_REGISTRY: Dict[str, Type[BaseLLMProvider]] = {
     "openai": OpenAIProvider,
-    "openai_compatible": OpenAICompatibleProvider,
+    "openai-compatible": OpenAICompatibleProvider,
     "ollama": OllamaProvider,
 }
 

@@ -56,8 +56,14 @@ public class SpyglassConnector implements OutboundConnectorFunction {
     @Value("${camunda.client.rest-address:http://localhost:8088}")
     private String camundaRestAddress;
 
-    @Value("${camunda.client.auth.method:oidc}")
+    @Value("${camunda.client.auth.method:basic}")
     private String camundaAuthMethod;
+
+    @Value("${camunda.client.auth.username:demo}")
+    private String camundaUsername;
+
+    @Value("${camunda.client.auth.password:demo}")
+    private String camundaPassword;
 
     @Value("${camunda.client.auth.client-id:}")
     private String camundaClientId;
@@ -140,7 +146,7 @@ public class SpyglassConnector implements OutboundConnectorFunction {
 
         final long decisionStartedAt = System.nanoTime();
         final DecisionRespDTO resp = aiHttp.post()
-                .uri(aiUrl + "/v1/decision")
+                .uri(aiUrl + "/api/v1/decision")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(req)
                 .retrieve()
@@ -193,6 +199,13 @@ public class SpyglassConnector implements OutboundConnectorFunction {
 
     private WebClient buildCamundaWebClient() {
         final WebClient.Builder builder = webClientBuilder.clone();
+
+        if ("basic".equalsIgnoreCase(camundaAuthMethod)) {
+            builder.defaultHeaders(headers ->
+                    headers.setBasicAuth(camundaUsername, camundaPassword)
+            );
+            return builder.build();
+        }
 
         if ("oidc".equalsIgnoreCase(camundaAuthMethod)) {
             builder.defaultHeaders(headers -> headers.setBearerAuth(getCamundaAccessToken()));
@@ -271,7 +284,7 @@ public class SpyglassConnector implements OutboundConnectorFunction {
 
     private PolicyContextSpecDTO fetchContextSpec(WebClient http, String aiUrl, String policyId) {
         final PolicyContextSpecDTO spec = http.get()
-                .uri(aiUrl + "/v1/policies/" + policyId + "/context-spec")
+                .uri(aiUrl + "/api/v1/policies/" + policyId + "/context-spec")
                 .retrieve()
                 .onStatus(
                         status -> status.is4xxClientError() || status.is5xxServerError(),

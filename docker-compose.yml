@@ -3,64 +3,41 @@ services:
     image: postgres:16
     container_name: spyglass-postgres
     environment:
-      POSTGRES_DB: spyglass
-      POSTGRES_USER: spyglass
-      POSTGRES_PASSWORD: spyglass
+      POSTGRES_DB: "${POSTGRES_DB:-spyglass}"
+      POSTGRES_USER: "${POSTGRES_USER:-spyglass}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-spyglass}"
     ports:
-      - "5433:5432"
+      - "${POSTGRES_PORT_HOST:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
 
   qdrant:
     image: qdrant/qdrant:latest
-    container_name: qdrant
+    container_name: spyglass-qdrant
     ports:
-      - "6333:6333"
+      - "${QDRANT_PORT_HOST:-6333}:6333"
     restart: unless-stopped
 
-  #  ollama:
-  ##    profiles: ["ollama"]
-  ##    image: ollama/ollama:latest
-  ##    container_name: ollama
-  ##    ports:
-  ##      - "11434:11434"
-  ##    volumes:
-  ##      - ollama:/root/.ollama
-  ##    restart: unless-stopped
-  ##    cpus: 4.0
-  ##    mem_limit: 8g
-  ##    healthcheck:
-  ##      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
-  ##      interval: 10s
-  ##      timeout: 5s
-  ##      retries: 20
   ollama:
-    profiles: [ "ollama" ]
+    profiles: ["ollama"]
     image: ollama/ollama:latest
-    container_name: ollama
+    container_name: spyglass-ollama
     ports:
-      - "11434:11434"
+      - "${OLLAMA_PORT_HOST:-11434}:11434"
     volumes:
       - ollama:/root/.ollama
     restart: unless-stopped
-    cpus: 6.0
-    mem_limit: 16g
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [ gpu ]
+    cpus: "${OLLAMA_CPUS:-6.0}"
+    mem_limit: "${OLLAMA_MEM_LIMIT:-16g}"
     healthcheck:
-      test: [ "CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1" ]
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 20
 
   ollama-pull:
-    profiles: ["ollama", "init"]
+    profiles: ["init"]
     image: curlimages/curl:8.6.0
     depends_on:
       ollama:
@@ -82,11 +59,11 @@ services:
       dockerfile: Dockerfile
     container_name: spyglass-ai
     ports:
-      - "8085:8085"
+      - "${SPYGLASS_AI_PORT_HOST:-8085}:8085"
     environment:
       LLM_PROVIDER: "${LLM_PROVIDER:-openai}"
 
-      OPENAI_API_KEY: "${OPENAI_API_KEY}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       OPENAI_MODEL: "${OPENAI_MODEL:-gpt-4.1-mini}"
 
       OPENAI_COMPAT_BASE_URL: "${OPENAI_COMPAT_BASE_URL:-}"
@@ -108,11 +85,13 @@ services:
 
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
-      POSTGRES_DB: spyglass
-      POSTGRES_USER: spyglass
-      POSTGRES_PASSWORD: spyglass
+      POSTGRES_DB: "${POSTGRES_DB:-spyglass}"
+      POSTGRES_USER: "${POSTGRES_USER:-spyglass}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-spyglass}"
     depends_on:
       qdrant:
+        condition: service_started
+      postgres:
         condition: service_started
     restart: unless-stopped
 
@@ -122,9 +101,9 @@ services:
       dockerfile: rewriter/Dockerfile
     container_name: spyglass-rewriter
     ports:
-      - "8090:8090"
+      - "${SPYGLASS_REWRITER_PORT_HOST:-8090}:8090"
     environment:
-      SPRING_PROFILES_ACTIVE: docker
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-docker}"
     depends_on:
       - postgres
       - spyglass-ai
@@ -138,38 +117,41 @@ services:
       dockerfile: connector/Dockerfile
     container_name: spyglass-connector
     ports:
-      - "8091:8080"
+      - "${SPYGLASS_CONNECTOR_PORT_HOST:-8091}:8080"
     environment:
-      SPRING_PROFILES_ACTIVE: docker
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-docker}"
 
-      SPYGLASS_AI_BASE_URL: http://spyglass-ai:8085
+      SPYGLASS_AI_BASE_URL: "${SPYGLASS_AI_BASE_URL:-http://spyglass-ai:8085}"
 
-      ZEEBE_ADDRESS: http://host.docker.internal:26500
-      CAMUNDA_REST_ADDRESS: http://host.docker.internal:8088
+      ZEEBE_ADDRESS: "${ZEEBE_ADDRESS:-http://host.docker.internal:26500}"
+      CAMUNDA_REST_ADDRESS: "${CAMUNDA_REST_ADDRESS:-http://host.docker.internal:8088}"
 
-      CAMUNDA_AUTH_METHOD: oidc
-      ZEEBE_CLIENT_ID: orchestration
-      ZEEBE_CLIENT_SECRET: secret
-      ZEEBE_ACCESS_TOKEN_URL: http://host.docker.internal:18080/auth/realms/camunda-platform/protocol/openid-connect/token
-      ZEEBE_TOKEN_AUDIENCE: orchestration-api
+      CAMUNDA_CLIENT_AUTH_METHOD: "${CAMUNDA_CLIENT_AUTH_METHOD:-basic}"
+      CAMUNDA_CLIENT_AUTH_USERNAME: "${CAMUNDA_CLIENT_AUTH_USERNAME:-demo}"
+      CAMUNDA_CLIENT_AUTH_PASSWORD: "${CAMUNDA_CLIENT_AUTH_PASSWORD:-demo}"
+
+      ZEEBE_CLIENT_ID: "${ZEEBE_CLIENT_ID:-orchestration}"
+      ZEEBE_CLIENT_SECRET: "${ZEEBE_CLIENT_SECRET:-secret}"
+      ZEEBE_ACCESS_TOKEN_URL: "${ZEEBE_ACCESS_TOKEN_URL:-http://host.docker.internal:18080/auth/realms/camunda-platform/protocol/openid-connect/token}"
+      ZEEBE_TOKEN_AUDIENCE: "${ZEEBE_TOKEN_AUDIENCE:-orchestration-api}"
     depends_on:
       - spyglass-ai
     restart: unless-stopped
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
-  dashboard:
+  console:
     build:
-      context: ./dashboard
+      context: ./console
       dockerfile: Dockerfile
-    container_name: spyglass-dashboard
+    container_name: spyglass-console
     ports:
-      - "5173:5173"
+      - "${SPYGLASS_CONSOLE_PORT_HOST:-5173}:5173"
     environment:
       CHOKIDAR_USEPOLLING: "true"
-      REWRITER_API_URL: http://spyglass-rewriter:8090
+      REWRITER_API_URL: "${REWRITER_API_URL:-http://spyglass-rewriter:8090}"
     volumes:
-      - ./dashboard:/app
+      - ./console:/app
       - /app/node_modules
     depends_on:
       - spyglass-rewriter

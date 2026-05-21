@@ -19,10 +19,12 @@ camunda:
   client:
     mode: self-managed
     enabled: true
-    grpc-address: ${ZEEBE_ADDRESS:http://127.0.0.1:26500}
-    rest-address: ${CAMUNDA_REST_ADDRESS:http://127.0.0.1:8088}
+    grpc-address: ${ZEEBE_ADDRESS:http://localhost:26500}
+    rest-address: ${CAMUNDA_REST_ADDRESS:http://localhost:8088}
     auth:
-      method: ${CAMUNDA_AUTH_METHOD:oidc}
+      method: ${CAMUNDA_CLIENT_AUTH_METHOD:basic}
+      username: ${CAMUNDA_CLIENT_AUTH_USERNAME:demo}
+      password: ${CAMUNDA_CLIENT_AUTH_PASSWORD:demo}
       client-id: ${ZEEBE_CLIENT_ID:orchestration}
       client-secret: ${ZEEBE_CLIENT_SECRET:secret}
       token-url: ${ZEEBE_ACCESS_TOKEN_URL:http://localhost:18080/auth/realms/camunda-platform/protocol/openid-connect/token}
@@ -37,3 +39,16 @@ spring:
 spyglass:
   ai:
     base-url: ${SPYGLASS_AI_BASE_URL:http://spyglass-ai:8085}
+
+camunda:
+  client:
+    grpc-address: ${ZEEBE_ADDRESS:http://host.docker.internal:26500}
+    rest-address: ${CAMUNDA_REST_ADDRESS:http://host.docker.internal:8088}
+    auth:
+      method: ${CAMUNDA_CLIENT_AUTH_METHOD:basic}
+      username: ${CAMUNDA_CLIENT_AUTH_USERNAME:demo}
+      password: ${CAMUNDA_CLIENT_AUTH_PASSWORD:demo}
+      client-id: ${ZEEBE_CLIENT_ID:orchestration}
+      client-secret: ${ZEEBE_CLIENT_SECRET:secret}
+      token-url: ${ZEEBE_ACCESS_TOKEN_URL:http://host.docker.internal:18080/auth/realms/camunda-platform/protocol/openid-connect/token}
+      audience: ${ZEEBE_TOKEN_AUDIENCE:orchestration-api}

@@ -23,7 +23,7 @@ def health():
     return {"status": "ok"}
 
 
-@app.get("/v1/policies/{policy_id}/context-spec", response_model=PolicyContextSpecResp)
+@app.get("/api/v1/policies/{policy_id}/context-spec", response_model=PolicyContextSpecResp)
 def get_policy_context_spec(policy_id: str):
     try:
         policy = load_policy(policy_id)
@@ -44,7 +44,7 @@ def build_manual_fallback_result(reason: str) -> dict:
         "patch": {},
     }
 
-@app.post("/v1/decision", response_model=DecisionResp)
+@app.post("/api/v1/decision", response_model=DecisionResp)
 def decision(req: DecisionReq):
     start = time.time()
 
