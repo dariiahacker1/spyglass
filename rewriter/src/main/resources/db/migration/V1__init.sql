@@ -3,7 +3,6 @@ create extension if not exists "pgcrypto";
 create table policies (
                           id uuid primary key default gen_random_uuid(),
                           policy_id varchar(255) not null unique,
-                          version integer not null,
                           process_id varchar(255) not null,
                           gateway_id varchar(255) not null,
                           policy_json jsonb not null,

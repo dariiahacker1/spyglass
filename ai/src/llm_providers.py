@@ -138,7 +138,7 @@ def build_patch_schema_openai_strict(policy: dict) -> Dict[str, Any]:
         nullable = key not in business_required_keys
         patch_properties[key] = _build_field_schema(rules, nullable=nullable)
 
-        # Для OpenAI strict transport schema все properties должны быть required
+        # For OpenAI strict transport schema all properties must be required
         required_fields.append(key)
 
     return {

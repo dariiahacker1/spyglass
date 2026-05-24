@@ -1,1 +1,0 @@
-alter table policies drop column version;
