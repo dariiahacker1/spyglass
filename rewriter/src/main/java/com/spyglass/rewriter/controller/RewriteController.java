@@ -181,7 +181,6 @@ public class RewriteController {
             return new PolicyResponse(
                     entity.getPolicyId(),
                     entity.getProcessId(),
-                    entity.getGatewayId(),
                     objectMapper.writeValueAsString(entity.getPolicyJson()),
                     entity.getCreatedAt()
             );

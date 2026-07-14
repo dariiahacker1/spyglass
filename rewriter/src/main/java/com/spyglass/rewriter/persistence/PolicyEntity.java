@@ -2,6 +2,7 @@ package com.spyglass.rewriter.persistence;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.*;
+import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -16,15 +17,15 @@ public class PolicyEntity {
     @GeneratedValue
     private UUID id;
 
+    @Setter
     @Column(name = "policy_id", nullable = false, unique = true)
     private String policyId;
 
+    @Setter
     @Column(name = "process_id", nullable = false)
     private String processId;
 
-    @Column(name = "gateway_id", nullable = false)
-    private String gatewayId;
-
+    @Setter
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "policy_json", nullable = false, columnDefinition = "jsonb")
     private JsonNode policyJson;
@@ -34,12 +35,10 @@ public class PolicyEntity {
 
     public UUID getId() { return id; }
     public String getPolicyId() { return policyId; }
-    public void setPolicyId(String policyId) { this.policyId = policyId; }
+
     public String getProcessId() { return processId; }
-    public void setProcessId(String processId) { this.processId = processId; }
-    public String getGatewayId() { return gatewayId; }
-    public void setGatewayId(String gatewayId) { this.gatewayId = gatewayId; }
+
     public JsonNode getPolicyJson() { return policyJson; }
-    public void setPolicyJson(JsonNode policyJson) { this.policyJson = policyJson; }
+
     public OffsetDateTime getCreatedAt() { return createdAt; }
 }

@@ -91,7 +91,6 @@ def build_prompts(policy: dict, req_meta: Dict[str, Any], history_text: str) -> 
     user_prompt = (
         "Decision context:\n"
         f"- processId: {req_meta.get('processId')}\n"
-        f"- gatewayId: {req_meta.get('gatewayId')}\n"
         f"- processInstanceKey: {req_meta.get('processInstanceKey')}\n"
         f"- allowedOutcomes: {req_meta.get('allowedOutcomes')}\n"
         f"- threshold: {req_meta.get('threshold')}\n"

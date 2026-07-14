@@ -1,29 +1,55 @@
 import ProcessCard from './ProcessCard';
 
-export default function ProcessList({ processes, onOpenProcess }) {
-  if (!processes.length) {
-    return (
-      <section className="empty-processes">
-        <div className="empty-processes__inner">
-          <p className="empty-processes__eyebrow">No processes yet</p>
-          <h2 className="empty-processes__title">No uploaded processes</h2>
-          <p className="empty-processes__copy">
-            Create and save a process to see it here.
-          </p>
-        </div>
-      </section>
-    );
-  }
+export default function ProcessList({
+                                        processes,
+                                        onOpenProcess,
+                                        viewMode = 'comfortable',
+                                        search = '',
+                                        onClearSearch,
+                                    }) {
+    const query = search.trim();
 
-  return (
-    <section className="process-card-grid">
-      {processes.map((process) => (
-        <ProcessCard
-          key={process.processKey}
-          process={process}
-          onOpen={onOpenProcess}
-        />
-      ))}
-    </section>
-  );
+    if (!processes.length) {
+        return (
+            <section className="process-empty-state">
+                <p className="process-empty-state__text">
+                    {query ? (
+                        <>
+                            No processes found for <strong>“{query}”</strong>.
+                        </>
+                    ) : (
+                        'No processes yet.'
+                    )}
+                </p>
+
+                {query ? (
+                    <button
+                        type="button"
+                        className="process-empty-state__clear"
+                        onClick={onClearSearch}
+                    >
+                        Clear search
+                    </button>
+                ) : null}
+            </section>
+        );
+    }
+
+    return (
+        <section
+            className={[
+                'process-card-grid',
+                `process-card-grid--${viewMode}`,
+            ].join(' ')}
+        >
+            {processes.map((process) => (
+                <ProcessCard
+                    key={process.processKey}
+                    process={process}
+                    onOpen={onOpenProcess}
+                    viewMode={viewMode}
+                />
+            ))}
+        </section>
+    );
 }

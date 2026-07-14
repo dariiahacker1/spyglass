@@ -1,0 +1,351 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spyglass.ai/schemas/policy.schema.json",
+  "type": "object",
+  "required": [
+    "policyId",
+    "scope",
+    "decision",
+    "context",
+    "patch",
+    "guardrails",
+    "history",
+    "prompt"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "policyId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "processId"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "processId": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "required": [
+        "allowedOutcomes",
+        "threshold"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "allowedOutcomes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "threshold": {
+          "type": "object",
+          "required": [
+            "base"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "base": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "autoExecution": {
+          "type": "boolean"
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "required": [
+        "variableWhitelist"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "variableWhitelist": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "redact": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "var",
+              "strategy"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "var": {
+                "type": "string",
+                "minLength": 1
+              },
+              "strategy": {
+                "type": "string",
+                "enum": [
+                  "hash",
+                  "drop",
+                  "mask"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "patch": {
+      "type": "object",
+      "required": [
+        "keys",
+        "schema",
+        "applyMode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "keys": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "requiredKeys": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "schema": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "number",
+                  "string",
+                  "boolean"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "maxLen": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "enum": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "applyMode": {
+          "type": "string",
+          "enum": [
+            "always",
+            "onlyIfAutoTrue",
+            "never"
+          ]
+        }
+      }
+    },
+    "guardrails": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "if",
+          "then"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "if": {
+            "type": "object",
+            "required": [
+              "var",
+              "op",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "var": {
+                "type": "string",
+                "minLength": 1
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "gt",
+                  "lt",
+                  "eq",
+                  "neq",
+                  "in"
+                ]
+              },
+              "value": {}
+            }
+          },
+          "then": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "forceAuto": {
+                "type": "boolean"
+              },
+              "forceOutcome": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "history": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "write",
+        "retrieve"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "write": {
+          "type": "boolean"
+        },
+        "retrieve": {
+          "type": "boolean"
+        },
+        "topK": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "storeContextFields": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "indexContextFields": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "maxPromptCases": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "write": {
+                "const": true
+              }
+            },
+            "required": [
+              "write"
+            ]
+          },
+          "then": {
+            "required": [
+              "storeContextFields"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "retrieve": {
+                "const": true
+              }
+            },
+            "required": [
+              "retrieve"
+            ]
+          },
+          "then": {
+            "required": [
+              "topK",
+              "indexContextFields",
+              "maxPromptCases"
+            ]
+          }
+        }
+      ]
+    },
+    "prompt": {
+      "type": "object",
+      "required": [
+        "system",
+        "instructions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instructions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

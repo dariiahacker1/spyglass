@@ -6,7 +6,6 @@ import java.util.Map;
 public record DecisionRequestDTO(
         String policyId,
         String processId,
-        String gatewayId,
         Long processInstanceKey,
         List<String> allowedOutcomes,
         Double threshold,

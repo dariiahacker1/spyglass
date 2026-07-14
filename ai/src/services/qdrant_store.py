@@ -42,11 +42,17 @@ def ensure_collection_exists(client: QdrantClient) -> None:
         )
 
 
-def build_case_filter(process_id: str, gateway_id: str) -> Filter:
+def build_case_filter(process_id: str, policy_id: str) -> Filter:
     return Filter(
         must=[
-            FieldCondition(key="process_id", match=MatchValue(value=process_id)),
-            FieldCondition(key="gateway_id", match=MatchValue(value=gateway_id)),
+            FieldCondition(
+                key="process_id",
+                match=MatchValue(value=process_id),
+            ),
+            FieldCondition(
+                key="policy_id",
+                match=MatchValue(value=policy_id),
+            ),
         ]
     )
 
@@ -61,7 +67,12 @@ def upsert_cases(points: List[PointStruct]) -> None:
     )
 
 
-def search_cases(vector: List[float], process_id: str, gateway_id: str, limit: int):
+def search_cases(
+    vector: List[float],
+    process_id: str,
+    policy_id: str,
+    limit: int,
+):
     if not vector:
         return []
 
@@ -71,5 +82,8 @@ def search_cases(vector: List[float], process_id: str, gateway_id: str, limit: i
         collection_name=COL_CASES,
         query=vector,
         limit=limit,
-        query_filter=build_case_filter(process_id, gateway_id),
+        query_filter=build_case_filter(
+            process_id=process_id,
+            policy_id=policy_id,
+        ),
     ).points

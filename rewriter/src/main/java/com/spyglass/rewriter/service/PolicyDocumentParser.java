@@ -16,9 +16,8 @@ public class PolicyDocumentParser {
 
         JsonNode scope = requiredObject(root, "scope");
         String processId = requiredText(scope, "processId");
-        String gatewayId = requiredText(scope, "gatewayId");
 
-        return new ParsedPolicyMetadata(policyId, processId, gatewayId);
+        return new ParsedPolicyMetadata(policyId, processId);
     }
 
     public RewritePolicySpec parseRewriteSpec(JsonNode root) {
@@ -32,7 +31,6 @@ public class PolicyDocumentParser {
         return new RewritePolicySpec(
                 meta.policyId(),
                 meta.processId(),
-                meta.gatewayId(),
                 readStringArray(context, "variableWhitelist"),
                 readStringArray(decision, "allowedOutcomes"),
                 threshold.path("base").isNumber() ? threshold.path("base").asDouble() : null,

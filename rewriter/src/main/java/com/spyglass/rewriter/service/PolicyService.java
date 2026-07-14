@@ -27,7 +27,6 @@ public class PolicyService {
 
         entity.setPolicyId(metadata.policyId());
         entity.setProcessId(metadata.processId());
-        entity.setGatewayId(metadata.gatewayId());
         entity.setPolicyJson(root);
 
         return policyRepository.save(entity);

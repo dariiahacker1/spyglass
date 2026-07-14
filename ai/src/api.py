@@ -54,12 +54,13 @@ def decision(req: DecisionReq):
         raise HTTPException(status_code=404, detail=str(e))
 
     scope = policy["scope"]
-    if req.processId != scope["processId"] or req.gatewayId != scope["gatewayId"]:
+
+    if req.processId != scope["processId"]:
         raise HTTPException(
             status_code=400,
             detail=(
-                f"Policy scope mismatch: request ({req.processId}, {req.gatewayId}) "
-                f"does not match policy scope ({scope['processId']}, {scope['gatewayId']})"
+                f"Policy process scope mismatch: request processId={req.processId} "
+                f"does not match policy processId={scope['processId']}"
             ),
         )
 
@@ -79,7 +80,6 @@ def decision(req: DecisionReq):
 
     req_meta = {
         "processId": req.processId,
-        "gatewayId": req.gatewayId,
         "processInstanceKey": req.processInstanceKey,
         "allowedOutcomes": allowed,
         "threshold": threshold,

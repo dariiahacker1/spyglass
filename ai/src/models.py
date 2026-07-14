@@ -21,7 +21,6 @@ class EvidenceItem(BaseModel):
 class DecisionReq(BaseModel):
     policyId: str
     processId: str
-    gatewayId: str
 
     threshold: Optional[float] = None
     ragUrl: Optional[str] = None
@@ -43,7 +42,6 @@ class DecisionResp(BaseModel):
 class PolicyContextSpecResp(BaseModel):
     policyId: str
     processId: str
-    gatewayId: str
 
     variableWhitelist: List[str] = Field(default_factory=list)
     allowedOutcomes: List[str] = Field(default_factory=list)

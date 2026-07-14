@@ -19,9 +19,9 @@ spring:
     name: spyglass-rewriter
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/spyglass
-    username: spyglass
-    password: spyglass
+    url: "${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/spyglass}"
+    username: "${SPRING_DATASOURCE_USERNAME:spyglass}"
+    password: "${SPRING_DATASOURCE_PASSWORD:spyglass}"
 
   jpa:
     hibernate:
@@ -107,11 +107,6 @@ spring:
   config:
     activate:
       on-profile: docker
-
-  datasource:
-    url: jdbc:postgresql://postgres:5432/spyglass
-    username: spyglass
-    password: spyglass
 
 server:
   port: 8090

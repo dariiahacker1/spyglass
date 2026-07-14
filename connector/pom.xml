@@ -29,16 +29,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
-
-<!--        <dependency>-->
-<!--            <groupId>io.camunda.connector</groupId>-->
-<!--            <artifactId>connector-core</artifactId>-->
-<!--        </dependency>-->
-<!--        <dependency>-->
-<!--            <groupId>io.camunda.connector</groupId>-->
-<!--            <artifactId>connector-validation</artifactId>-->
-<!--        </dependency>-->
-
         <dependency>
             <groupId>io.camunda.connector</groupId>
             <artifactId>spring-boot-starter-camunda-connectors</artifactId>

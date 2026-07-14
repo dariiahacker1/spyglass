@@ -5,12 +5,16 @@ import svgr from 'vite-plugin-svgr';
 
 export default defineConfig({
   plugins: [react(), svgr()],
+
   server: {
     host: '0.0.0.0',
     port: 5173,
+
     proxy: {
       '/api': {
-        target: process.env.REWRITER_API_URL || 'http://localhost:8090',
+        target:
+            process.env.REWRITER_API_URL ||
+            'http://localhost:8090',
         changeOrigin: true,
       },
     },

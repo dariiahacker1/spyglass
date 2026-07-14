@@ -45,7 +45,6 @@ import java.util.Optional;
 public class RewriteService {
 
     private static final String ZEEBE_NS = "http://camunda.org/schema/zeebe/1.0";
-    private static final String MODELER_NS = "http://camunda.org/schema/modeler/1.0";
 
     private final RewriterProps props;
     private final PolicyService policyService;
@@ -183,13 +182,6 @@ public class RewriteService {
                 );
             }
 
-            if (!gatewayAfterManual.getId().equals(contextSpec.gatewayId())) {
-                throw new IllegalArgumentException(
-                        "Policy gatewayId mismatch: rewritten gatewayId=" + gatewayAfterManual.getId()
-                                + ", policy gatewayId=" + contextSpec.gatewayId()
-                );
-            }
-
             // Insert ServiceTask + gateway before the manual task.
             ServiceTask serviceTask = model.newInstance(ServiceTask.class);
             serviceTask.setId(uniqueId(model, props.getNaming().getPrecheckServiceBaseId()));
@@ -238,15 +230,11 @@ public class RewriteService {
             // Convert the service task into the Spyglass connector.
             makeSpyglassConnector(
                     model,
-                    process,
                     serviceTask,
-                    gatewayAfterManual,
                     policyId,
                     contextSpec
             );
 
-//          setPassCondition(model, passFlow, props.connector.passCondition);
-//          setPassCondition(model, fallbackFlow, props.connector.fallbackCondition);
             setPassCondition(model, passFlow, "=spyglassAuto = true");
             gatewayBeforeManual.setDefault(fallbackFlow);
 
@@ -434,12 +422,10 @@ public class RewriteService {
      */
     private void makeSpyglassConnector(
             BpmnModelInstance model,
-            Process process,
             ServiceTask serviceTask,
-            ExclusiveGateway gatewayAfterManual,
             String policyId,
             RewritePolicySpec contextSpec
-    ) {
+    ){
         ExtensionElements extensionElements = Optional.ofNullable(serviceTask.getExtensionElements())
                 .orElseGet(() -> {
                     ExtensionElements newExtensionElements = model.newInstance(ExtensionElements.class);
@@ -465,9 +451,6 @@ public class RewriteService {
             String csv = String.join(",", contextSpec.allowedOutcomes());
             ioMapping.addChildElement(zeebeInput(model, "allowedOutcomesCsv", csv));
         }
-
-        ioMapping.addChildElement(zeebeInput(model, "processId", process.getId()));
-        ioMapping.addChildElement(zeebeInput(model, "gatewayId", gatewayAfterManual.getId()));
 
         String applyMode = contextSpec.applyMode();
 
@@ -499,22 +482,6 @@ public class RewriteService {
                 ioMapping.addChildElement(zeebeOutput(model, feel, key));
             }
         }
-
-//        // Safe mode: apply the patch to root variables only when auto=true.
-//        if (contextSpec.patchKeys() != null) {
-//            for (String key : contextSpec.patchKeys()) {
-//                if (key == null || key.isBlank()) {
-//                    continue;
-//                }
-//
-//                String feel =
-//                        "=if spyglass.auto = true " +
-//                                "then spyglass.patch." + key +
-//                                " else " + key;
-//
-//                ioMapping.addChildElement(zeebeOutput(model, feel, key));
-//            }
-//        }
 
         ZeebeTaskHeaders taskHeaders = null;
         if (props.getIo().isAddHeaders() || props.getConnector().isUseResultVariableHeader()) {

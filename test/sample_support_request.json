@@ -1,8 +1,0 @@
-{
-  "customerName": "Emma Wilson",
-  "customerEmail": "emma.wilson@example.com",
-  "requestSubject": "Charged twice for my subscription",
-  "requestDescription": "I renewed my subscription yesterday, but I can see two identical charges on my card. Please check this and help me get the duplicate payment refunded.",
-  "customerTier": "PREMIUM",
-  "productArea": "BILLING"
-}

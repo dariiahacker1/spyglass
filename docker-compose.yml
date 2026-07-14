@@ -5,9 +5,7 @@ services:
     environment:
       POSTGRES_DB: "${POSTGRES_DB:-spyglass}"
       POSTGRES_USER: "${POSTGRES_USER:-spyglass}"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-spyglass}"
-    ports:
-      - "${POSTGRES_PORT_HOST:-5433}:5432"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
@@ -15,16 +13,14 @@ services:
   qdrant:
     image: qdrant/qdrant:latest
     container_name: spyglass-qdrant
-    ports:
-      - "${QDRANT_PORT_HOST:-6333}:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
     restart: unless-stopped
 
   ollama:
     profiles: ["ollama"]
     image: ollama/ollama:latest
     container_name: spyglass-ollama
-    ports:
-      - "${OLLAMA_PORT_HOST:-11434}:11434"
     volumes:
       - ollama:/root/.ollama
     restart: unless-stopped
@@ -58,8 +54,6 @@ services:
       context: ./ai
       dockerfile: Dockerfile
     container_name: spyglass-ai
-    ports:
-      - "${SPYGLASS_AI_PORT_HOST:-8085}:8085"
     environment:
       LLM_PROVIDER: "${LLM_PROVIDER:-openai}"
 
@@ -70,7 +64,7 @@ services:
       OPENAI_COMPAT_API_KEY: "${OPENAI_COMPAT_API_KEY:-dummy}"
       OPENAI_COMPAT_MODEL: "${OPENAI_COMPAT_MODEL:-}"
 
-      OLLAMA_ENDPOINT: "${OLLAMA_ENDPOINT:-http://ollama:11434/api/chat}"
+      OLLAMA_ENDPOINT: "http://ollama:11434/api/chat"
       OLLAMA_MODEL: "${OLLAMA_MODEL:-phi4-mini}"
 
       LLM_TIMEOUT_SEC: "${LLM_TIMEOUT_SEC:-60}"
@@ -79,7 +73,7 @@ services:
       LLM_NUM_PREDICT: "${LLM_NUM_PREDICT:-96}"
       LLM_STREAM: "${LLM_STREAM:-false}"
 
-      QDRANT_URL: "${QDRANT_URL:-http://qdrant:6333}"
+      QDRANT_URL: "http://qdrant:6333"
       COL_CASES: "${COL_CASES:-cases_default}"
       EMBED_MODEL: "${EMBED_MODEL:-all-MiniLM-L6-v2}"
 
@@ -87,7 +81,7 @@ services:
       POSTGRES_PORT: 5432
       POSTGRES_DB: "${POSTGRES_DB:-spyglass}"
       POSTGRES_USER: "${POSTGRES_USER:-spyglass}"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-spyglass}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
     depends_on:
       qdrant:
         condition: service_started
@@ -100,40 +94,38 @@ services:
       context: .
       dockerfile: rewriter/Dockerfile
     container_name: spyglass-rewriter
-    ports:
-      - "${SPYGLASS_REWRITER_PORT_HOST:-8090}:8090"
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-docker}"
+
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-spyglass}"
+      SPRING_DATASOURCE_USERNAME: "${POSTGRES_USER:-spyglass}"
+      SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
     depends_on:
       - postgres
       - spyglass-ai
     restart: unless-stopped
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
 
   spyglass-connector:
     build:
       context: .
       dockerfile: connector/Dockerfile
     container_name: spyglass-connector
-    ports:
-      - "${SPYGLASS_CONNECTOR_PORT_HOST:-8091}:8080"
     environment:
       SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-docker}"
 
-      SPYGLASS_AI_BASE_URL: "${SPYGLASS_AI_BASE_URL:-http://spyglass-ai:8085}"
+      SPYGLASS_AI_BASE_URL: "http://spyglass-ai:8085"
 
-      ZEEBE_ADDRESS: "${ZEEBE_ADDRESS:-http://host.docker.internal:26500}"
-      CAMUNDA_REST_ADDRESS: "${CAMUNDA_REST_ADDRESS:-http://host.docker.internal:8088}"
+      ZEEBE_ADDRESS: "${ZEEBE_ADDRESS:?Set ZEEBE_ADDRESS in .env}"
+      CAMUNDA_REST_ADDRESS: "${CAMUNDA_REST_ADDRESS:?Set CAMUNDA_REST_ADDRESS in .env}"
 
       CAMUNDA_CLIENT_AUTH_METHOD: "${CAMUNDA_CLIENT_AUTH_METHOD:-basic}"
-      CAMUNDA_CLIENT_AUTH_USERNAME: "${CAMUNDA_CLIENT_AUTH_USERNAME:-demo}"
-      CAMUNDA_CLIENT_AUTH_PASSWORD: "${CAMUNDA_CLIENT_AUTH_PASSWORD:-demo}"
+      CAMUNDA_CLIENT_AUTH_USERNAME: "${CAMUNDA_CLIENT_AUTH_USERNAME:-}"
+      CAMUNDA_CLIENT_AUTH_PASSWORD: "${CAMUNDA_CLIENT_AUTH_PASSWORD:-}"
 
-      ZEEBE_CLIENT_ID: "${ZEEBE_CLIENT_ID:-orchestration}"
-      ZEEBE_CLIENT_SECRET: "${ZEEBE_CLIENT_SECRET:-secret}"
-      ZEEBE_ACCESS_TOKEN_URL: "${ZEEBE_ACCESS_TOKEN_URL:-http://host.docker.internal:18080/auth/realms/camunda-platform/protocol/openid-connect/token}"
-      ZEEBE_TOKEN_AUDIENCE: "${ZEEBE_TOKEN_AUDIENCE:-orchestration-api}"
+      ZEEBE_CLIENT_ID: "${ZEEBE_CLIENT_ID:-}"
+      ZEEBE_CLIENT_SECRET: "${ZEEBE_CLIENT_SECRET:-}"
+      ZEEBE_ACCESS_TOKEN_URL: "${ZEEBE_ACCESS_TOKEN_URL:-}"
+      ZEEBE_TOKEN_AUDIENCE: "${ZEEBE_TOKEN_AUDIENCE:-}"
     depends_on:
       - spyglass-ai
     restart: unless-stopped
@@ -146,17 +138,12 @@ services:
       dockerfile: Dockerfile
     container_name: spyglass-console
     ports:
-      - "${SPYGLASS_CONSOLE_PORT_HOST:-5173}:5173"
-    environment:
-      CHOKIDAR_USEPOLLING: "true"
-      REWRITER_API_URL: "${REWRITER_API_URL:-http://spyglass-rewriter:8090}"
-    volumes:
-      - ./console:/app
-      - /app/node_modules
+      - "${SPYGLASS_CONSOLE_PORT_HOST:-5173}:80"
     depends_on:
       - spyglass-rewriter
     restart: unless-stopped
 
 volumes:
   postgres_data:
+  qdrant_data:
   ollama:

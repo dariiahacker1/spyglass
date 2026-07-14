@@ -2,20 +2,27 @@ import { useEffect, useMemo, useState } from 'react';
 import ProcessUploadForm from '../features/process-upload/ProcessUploadForm';
 import ProcessList from '../features/processes/ProcessList';
 import ProcessDetailsModal from '../features/processes/ProcessDetailsModal';
-import Logo from '../assets/icon.svg?react';
 import { getProcesses } from '../shared/api/rewriterApi';
+import ConsoleTopbar from '../shared/layout/ConsoleTopbar';
 
-export default function ProcessesPage() {
+export default function ProcessesPage({ activePage, onNavigate }) {
   const [processes, setProcesses] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [selectedProcess, setSelectedProcess] = useState(null);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
+  const [viewMode, setViewMode] = useState(() => {
+    return localStorage.getItem('spyglass-process-view') || 'comfortable';
+  });
 
   useEffect(() => {
     loadProcesses();
   }, []);
+
+  useEffect(() => {
+    localStorage.setItem('spyglass-process-view', viewMode);
+  }, [viewMode]);
 
   const loadProcesses = async () => {
     try {
@@ -70,24 +77,10 @@ export default function ProcessesPage() {
       <div className="page-shell">
         <div className="page-noise" />
 
-        <header className="topbar">
-          <div className="brand">
-            <div className="brand__logo">
-              <Logo className="brand__logo-svg" />
-            </div>
-
-            <div className="brand__text">
-              <span className="brand__title-main">Spyglass</span>
-              <span className="brand__title-accent">Console</span>
-            </div>
-          </div>
-
-          <nav className="topbar__nav" aria-label="Primary">
-            <button className="topbar__nav-item topbar__nav-item--active" type="button">
-              Processes
-            </button>
-          </nav>
-        </header>
+        <ConsoleTopbar
+            activePage={activePage}
+            onNavigate={onNavigate}
+        />
 
         <main className="processes-layout">
           <section className="process-toolbar">
@@ -105,6 +98,58 @@ export default function ProcessesPage() {
             </div>
 
             <div className="process-toolbar__actions">
+              <div className="process-view-switcher" aria-label="Process view">
+                <button
+                    type="button"
+                    className={[
+                      'process-view-button',
+                      viewMode === 'comfortable'
+                          ? 'process-view-button--active'
+                          : '',
+                    ].join(' ')}
+                    onClick={() => setViewMode('comfortable')}
+                    aria-label="Three cards per row"
+                    title="Comfortable view"
+                >
+    <span className="material-symbols-outlined">
+      view_module
+    </span>
+                </button>
+
+                <button
+                    type="button"
+                    className={[
+                      'process-view-button',
+                      viewMode === 'compact'
+                          ? 'process-view-button--active'
+                          : '',
+                    ].join(' ')}
+                    onClick={() => setViewMode('compact')}
+                    aria-label="Four cards per row"
+                    title="Compact view"
+                >
+    <span className="material-symbols-outlined">
+      grid_view
+    </span>
+                </button>
+
+                <button
+                    type="button"
+                    className={[
+                      'process-view-button',
+                      viewMode === 'list'
+                          ? 'process-view-button--active'
+                          : '',
+                    ].join(' ')}
+                    onClick={() => setViewMode('list')}
+                    aria-label="List view"
+                    title="List view"
+                >
+    <span className="material-symbols-outlined">
+      view_list
+    </span>
+                </button>
+              </div>
               <div className="process-count">{processCountLabel}</div>
 
               <button
@@ -120,25 +165,32 @@ export default function ProcessesPage() {
             </div>
           </section>
 
-          {loading ? (
-              <section className="empty-processes">
-                <div className="empty-processes__inner">
-                  <p className="empty-processes__eyebrow">Loading</p>
-                  <h2 className="empty-processes__title">Loading processes...</h2>
+            {loading ? (
+                <div
+                    className="process-empty-state"
+                    role="status"
+                    aria-live="polite"
+                >
+                    <p className="process-empty-state__text">
+                        Loading processes…
+                    </p>
                 </div>
-              </section>
-          ) : errorMessage ? (
-              <section className="empty-processes">
-                <div className="empty-processes__inner">
-                  <p className="empty-processes__eyebrow">Error</p>
-                  <h2 className="empty-processes__title">Failed to load processes</h2>
-                  <p className="empty-processes__copy">{errorMessage}</p>
+            ) : errorMessage ? (
+                <div
+                    className="process-empty-state"
+                    role="alert"
+                >
+                    <p className="process-empty-state__text">
+                        Failed to load processes.
+                    </p>
                 </div>
-              </section>
-          ) : (
+            ) : (
               <ProcessList
                   processes={filteredProcesses}
                   onOpenProcess={setSelectedProcess}
+                  viewMode={viewMode}
+                  search={search}
+                  onClearSearch={() => setSearch('')}
               />
           )}
 

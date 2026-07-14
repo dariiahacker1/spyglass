@@ -21,16 +21,11 @@
     "scope": {
       "type": "object",
       "required": [
-        "processId",
-        "gatewayId"
+        "processId"
       ],
       "additionalProperties": false,
       "properties": {
         "processId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "gatewayId": {
           "type": "string",
           "minLength": 1
         }

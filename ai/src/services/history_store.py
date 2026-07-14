@@ -26,14 +26,17 @@ def build_history_context(policy: dict, safe_variables: Dict[str, Any]) -> Dict[
     return {k: safe_variables[k] for k in fields if k in safe_variables}
 
 
-def build_index_text(policy: dict, req_meta: Dict[str, Any], safe_variables: Dict[str, Any]) -> str:
+def build_index_text(
+    policy: dict,
+    req_meta: Dict[str, Any],
+    safe_variables: Dict[str, Any],
+) -> str:
     history_cfg = policy.get("history") or {}
     fields = history_cfg.get("indexContextFields") or []
 
     parts = [
         f"policyId={policy['policyId']}",
         f"processId={req_meta['processId']}",
-        f"gatewayId={req_meta['gatewayId']}",
     ]
 
     for key in fields:
@@ -41,7 +44,6 @@ def build_index_text(policy: dict, req_meta: Dict[str, Any], safe_variables: Dic
             parts.append(f"{key}={safe_variables[key]}")
 
     return "\n".join(parts)
-
 
 def build_episode_payload(
     policy: dict,
@@ -56,7 +58,6 @@ def build_episode_payload(
         "created_at": datetime.now(timezone.utc).isoformat(),
         "policy_id": policy["policyId"],
         "process_id": req_meta["processId"],
-        "gateway_id": req_meta["gatewayId"],
         "process_instance_key": req_meta.get("processInstanceKey"),
         "threshold": req_meta["threshold"],
         "allowed_outcomes": req_meta.get("allowedOutcomes") or [],
@@ -88,7 +89,7 @@ def write_episode(
 
     point_id = _stable_hash(
         f"{payload['process_id']}|"
-        f"{payload['gateway_id']}|"
+        f"{payload['policy_id']}|"
         f"{payload.get('process_instance_key')}|"
         f"{payload['created_at']}"
     )
@@ -119,7 +120,7 @@ def retrieve_similar_episodes(
     hits = search_cases(
         vector=vectors[0],
         process_id=req_meta["processId"],
-        gateway_id=req_meta["gatewayId"],
+        policy_id=policy["policyId"],
         limit=top_k,
     )
 

@@ -82,7 +82,6 @@ def build_context_spec(policy: dict) -> dict:
     return {
         "policyId": policy["policyId"],
         "processId": policy["scope"]["processId"],
-        "gatewayId": policy["scope"]["gatewayId"],
         "variableWhitelist": context.get("variableWhitelist", []) or [],
         "allowedOutcomes": decision.get("allowedOutcomes", []) or [],
         "threshold": float(threshold_cfg.get("base", 0.0) or 0.0),

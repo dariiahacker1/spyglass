@@ -106,3 +106,24 @@ export async function getProcesses() {
 
   return response.json();
 }
+
+export async function uploadPolicyJson(policy) {
+  if (!policy || typeof policy !== 'object') {
+    throw new Error('Policy must be a JSON object');
+  }
+
+  const policyId =
+      typeof policy.policyId === 'string' && policy.policyId.trim()
+          ? policy.policyId.trim()
+          : 'policy';
+
+  const file = new File(
+      [JSON.stringify(policy, null, 2)],
+      `${policyId}.json`,
+      {
+        type: 'application/json',
+      }
+  );
+
+  return uploadPolicyFile(file);
+}

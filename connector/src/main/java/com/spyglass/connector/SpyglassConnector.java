@@ -37,8 +37,6 @@ import java.util.Set;
         type = "spyglass:ai-decision",
         inputVariables = {
                 "policyId",
-                "processId",
-                "gatewayId",
                 "allowedOutcomesCsv",
                 "threshold"
         }
@@ -93,22 +91,29 @@ public class SpyglassConnector implements OutboundConnectorFunction {
         validateInput(in);
 
         final String policyId = in.policyId();
-        final String processId = firstNonBlank(in.processId(), job.getBpmnProcessId());
-        final String gatewayId = firstNonBlank(in.gatewayId(), job.getElementId());
+        final String processId = job.getBpmnProcessId();
         final long processInstanceKey = job.getProcessInstanceKey();
 
         if (isBlank(processId)) {
-            throw new ValidationException("processId must not be empty");
-        }
-
-        if (isBlank(gatewayId)) {
-            throw new ValidationException("gatewayId must not be empty");
+            throw new ValidationException(
+                    "Runtime BPMN processId must not be empty"
+            );
         }
 
         final String aiUrl = normalizeBaseUrl(aiBaseUrl);
 
         final long contextSpecStartedAt = System.nanoTime();
         final PolicyContextSpecDTO contextSpec = fetchContextSpec(aiHttp, aiUrl, policyId);
+
+        if (!processId.equals(contextSpec.processId())) {
+            throw new ValidationException(
+                    "Policy processId mismatch: runtime processId="
+                            + processId
+                            + ", policy processId="
+                            + contextSpec.processId()
+            );
+        }
+
         final long contextSpecDurationMs = nanosToMillis(System.nanoTime() - contextSpecStartedAt);
 
         final List<String> whitelist = contextSpec.variableWhitelist() != null
@@ -137,7 +142,6 @@ public class SpyglassConnector implements OutboundConnectorFunction {
         final DecisionRequestDTO req = new DecisionRequestDTO(
                 policyId,
                 processId,
-                gatewayId,
                 processInstanceKey,
                 resolvedOutcomes,
                 resolvedThreshold,
@@ -456,14 +460,6 @@ public class SpyglassConnector implements OutboundConnectorFunction {
 
     private static boolean isBlank(String s) {
         return s == null || s.trim().isEmpty();
-    }
-
-    private static String firstNonBlank(String first, String second) {
-        if (!isBlank(first)) {
-            return first;
-        }
-
-        return second;
     }
 
     private Object decodeCamundaValue(Object rawValue) {
