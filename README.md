@@ -71,6 +71,12 @@ Preview the original and rewritten BPMN side by side before downloading the prep
 ## Architecture
 
 ```mermaid
+%%{init: {
+  "flowchart": {
+    "defaultRenderer": "elk"
+  }
+}}%%
+
 flowchart LR
     subgraph DesignTime["Design time"]
         direction TB
@@ -104,8 +110,8 @@ flowchart LR
         end
     end
 
-    RewriterPath --> Deploy["Deploy BPMN"]
-    DirectPath --> Deploy
+    Rewritten --> Deploy["Deploy BPMN"]
+    Configured --> Deploy
 
     subgraph Runtime["Runtime"]
         direction LR
