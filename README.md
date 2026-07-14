@@ -104,8 +104,8 @@ flowchart LR
         end
     end
 
-    Rewritten --> Deploy["Deploy BPMN"]
-    Configured --> Deploy
+    RewriterPath --> Deploy["Deploy BPMN"]
+    DirectPath --> Deploy
 
     subgraph Runtime["Runtime"]
         direction LR
