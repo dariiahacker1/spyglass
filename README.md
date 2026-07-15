@@ -71,18 +71,12 @@ Preview the original and rewritten BPMN side by side before downloading the prep
 ## Architecture
 
 ```mermaid
-%%{init: {
-  "flowchart": {
-    "defaultRenderer": "elk"
-  }
-}}%%
-
-flowchart LR
+flowchart
     subgraph DesignTime["Design time"]
         direction TB
 
         subgraph RewriterPath["Rewriter-assisted preparation"]
-            direction LR
+            direction TB
 
             SourceBpmn["BPMN model"]
             Policy["Policy"]
@@ -97,7 +91,7 @@ flowchart LR
         end
 
         subgraph DirectPath["Direct integration"]
-            direction LR
+            direction TB
 
             DirectBpmn["BPMN model"]
             Template["Spyglass Element Template<br/>policyId"]
