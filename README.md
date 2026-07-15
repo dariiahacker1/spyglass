@@ -71,48 +71,40 @@ Preview the original and rewritten BPMN side by side before downloading the prep
 ## Architecture
 
 ```mermaid
-flowchart TB
-    subgraph Preparation["Process preparation"]
-        direction TB
+flowchart
+    subgraph DesignTime["Design time"]
 
-        subgraph DesignTime["Design time"]
-            direction TB
+        subgraph RewriterPath["Rewriter-assisted preparation"]
 
-            subgraph RewriterPath["Rewriter-assisted preparation"]
-                direction TB
+            SourceBpmn["BPMN model"]
+            Policy["Policy"]
+            Console["Spyglass Console"]
+            Rewriter["BPMN Rewriter"]
+            Rewritten["Rewritten BPMN"]
 
-                SourceBpmn["BPMN model"]
-                Policy["Policy"]
-                Console["Spyglass Console"]
-                Rewriter["BPMN Rewriter"]
-                Rewritten["Rewritten BPMN"]
-
-                SourceBpmn --> Console
-                Policy --> Console
-                Console --> Rewriter
-                Rewriter --> Rewritten
-            end
-
-            subgraph DirectPath["Direct integration"]
-                direction TB
-
-                DirectBpmn["BPMN model"]
-                Template["Spyglass Element Template<br/>policyId"]
-                Modeler["Camunda Modeler"]
-                Configured["Configured BPMN"]
-
-                DirectBpmn --> Modeler
-                Template --> Modeler
-                Modeler --> Configured
-            end
+            SourceBpmn --> Console
+            Policy --> Console
+            Console --> Rewriter
+            Rewriter --> Rewritten
         end
 
-        Rewritten --> Deploy["Deploy BPMN"]
-        Configured --> Deploy
+        subgraph DirectPath["Direct integration"]
+
+            DirectBpmn["BPMN model"]
+            Template["Spyglass Element Template<br/>policyId"]
+            Modeler["Camunda Modeler"]
+            Configured["Configured BPMN"]
+
+            DirectBpmn --> Modeler
+            Template --> Modeler
+            Modeler --> Configured
+        end
     end
 
+    Rewritten --> Deploy["Deploy BPMN"]
+    Configured --> Deploy
+
     subgraph Runtime["Runtime"]
-        direction LR
 
         Camunda["Camunda 8 / Zeebe"]
         Connector["Spyglass Connector"]
@@ -125,7 +117,6 @@ flowchart TB
     Deploy --> Camunda
 
     subgraph Supporting["Supporting components"]
-        direction TB
 
         PolicyStore[("Policy Store<br/>PostgreSQL")]
         EpisodeStore[("Episode Store<br/>Qdrant")]
