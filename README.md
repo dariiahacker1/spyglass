@@ -455,8 +455,11 @@ Spyglass BPM is currently intended for self-hosted deployments in a trusted envi
 
 Copyright © 2026 Dariia Shumeiko. All rights reserved.
 
-The source code is currently published for evaluation and review purposes.
-No license to use, modify, redistribute, or provide the software as a service
-is granted at this stage.
+Spyglass BPM is currently released as a technical preview.
 
-A permanent licensing model will be selected before the first stable release.
+The source code is provided for evaluation, testing, and review purposes only.
+You may inspect the source code and run the software in your own environment for evaluation.
+
+Redistribution, commercial use, offering the software as a service, or creating derivative commercial products is not permitted without prior written permission.
+
+A permanent licensing model may be introduced in a future release.
