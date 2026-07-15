@@ -71,36 +71,40 @@ Preview the original and rewritten BPMN side by side before downloading the prep
 ## Architecture
 
 ```mermaid
-flowchart
-    subgraph DesignTime["Design time"]
+flowchart TB
+    subgraph Preparation["Process preparation"]
         direction TB
 
-        subgraph RewriterPath["Rewriter-assisted preparation"]
+        subgraph DesignTime["Design time"]
             direction TB
 
-            SourceBpmn["BPMN model"]
-            Policy["Policy"]
-            Console["Spyglass Console"]
-            Rewriter["BPMN Rewriter"]
-            Rewritten["Rewritten BPMN"]
+            subgraph RewriterPath["Rewriter-assisted preparation"]
+                direction TB
 
-            SourceBpmn --> Console
-            Policy --> Console
-            Console --> Rewriter
-            Rewriter --> Rewritten
-        end
+                SourceBpmn["BPMN model"]
+                Policy["Policy"]
+                Console["Spyglass Console"]
+                Rewriter["BPMN Rewriter"]
+                Rewritten["Rewritten BPMN"]
 
-        subgraph DirectPath["Direct integration"]
-            direction TB
+                SourceBpmn --> Console
+                Policy --> Console
+                Console --> Rewriter
+                Rewriter --> Rewritten
+            end
 
-            DirectBpmn["BPMN model"]
-            Template["Spyglass Element Template<br/>policyId"]
-            Modeler["Camunda Modeler"]
-            Configured["Configured BPMN"]
+            subgraph DirectPath["Direct integration"]
+                direction TB
 
-            DirectBpmn --> Modeler
-            Template --> Modeler
-            Modeler --> Configured
+                DirectBpmn["BPMN model"]
+                Template["Spyglass Element Template<br/>policyId"]
+                Modeler["Camunda Modeler"]
+                Configured["Configured BPMN"]
+
+                DirectBpmn --> Modeler
+                Template --> Modeler
+                Modeler --> Configured
+            end
         end
 
         Rewritten --> Deploy["Deploy BPMN"]
