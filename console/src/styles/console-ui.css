@@ -1,5 +1,3 @@
-/* Shared console foundation */
-
 :root {
     --bg: #090511;
     --bg-deep: #05020a;
@@ -443,12 +441,6 @@ p {
     letter-spacing: 0.15em;
 }
 
-
-/* =========================================================
-   NEW PROCESS DIALOG — SPACING + FILE BLOCKS
-   ========================================================= */
-
-/* Общие внутренние отступы */
 .modal-shell .panel__header {
     padding: 14px 16px 0;
 }
@@ -466,7 +458,6 @@ p {
     font-size: 0.82rem;
 }
 
-/* Обычные поля */
 .modal-shell .text-input,
 .modal-shell .details-value {
     min-height: 42px;
@@ -476,7 +467,6 @@ p {
     font-size: 0.84rem;
 }
 
-/* Policy JSON / BPMN file — убрать гигантские квадраты */
 .modal-shell .file-dropzone {
     min-height: 0;
     height: 92px;
@@ -499,7 +489,6 @@ p {
     line-height: 1.2;
 }
 
-/* Панели и внутренние блоки */
 .modal-shell .panel,
 .modal-shell .panel--form,
 .modal-shell .panel--preview-stack {
@@ -512,7 +501,6 @@ p {
     border-radius: 10px;
 }
 
-/* Policies page */
 .policy-editor-panel,
 .policy-preview-panel,
 .policy-tabs,
