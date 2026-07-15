@@ -102,10 +102,10 @@ flowchart
             Template --> Modeler
             Modeler --> Configured
         end
-    end
 
-    Rewritten --> Deploy["Deploy BPMN"]
-    Configured --> Deploy
+        Rewritten --> Deploy["Deploy BPMN"]
+        Configured --> Deploy
+    end
 
     subgraph Runtime["Runtime"]
         direction LR
